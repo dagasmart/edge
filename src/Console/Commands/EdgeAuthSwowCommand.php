@@ -28,6 +28,30 @@ class EdgeAuthSwowCommand extends Command
 
     public function handle(): int
     {
+        // ========== 单实例锁 ==========
+        $lockFile = storage_path('logs/edge-auth-swow.pid');
+        if (! is_dir(dirname($lockFile))) {
+            mkdir(dirname($lockFile), 0755, true);
+        }
+
+        if (is_file($lockFile)) {
+            $oldPid = (int) file_get_contents($lockFile);
+            if ($oldPid > 0 && posix_kill($oldPid, 0)) {
+                $this->error("edge:auth-swow already running (master pid={$oldPid}), refuse to start.");
+                return self::FAILURE;
+            }
+            // 旧 PID 文件指向的进程已死，清理
+            @unlink($lockFile);
+        }
+
+        file_put_contents($lockFile, getmypid());
+        register_shutdown_function(static function () use ($lockFile): void {
+            if (is_file($lockFile) && (int) file_get_contents($lockFile) === (int) getmypid()) {
+                @unlink($lockFile);
+            }
+        });
+        // ========== 锁结束 ==========
+
         if (! extension_loaded('swow')) {
             $this->error('Swow extension not loaded.');
 
