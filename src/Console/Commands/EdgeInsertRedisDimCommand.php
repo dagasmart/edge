@@ -30,6 +30,10 @@ use Throwable;
  * ★ FIX: 补齐 flushed_total / wait_ms / qps / mqtt_connected 等已注册但从未写入的指标
  * ★ FIX: DB Facade 直接关闭 QueryLog，不再依赖 class_exists('DB') 别名
  * ★ FIX: 快速退出分支主动 stop metrics server，确保 9090 端口即时释放
+ * ★ FEAT: 新增 detectTrafficLevel()，用「5s 消息数 + 积压 + 到达间隔」综合判定流量等级，
+ *         替代原来纯靠 activeClientCount 的判断，解决低流量时 batch=200/interval=200ms
+ *         导致单条消息延迟过高的问题（idle→batch=1/interval=10ms，来一条写一条）。
+ * ★ FIX: Worker 循环内动态重读 batchSize/flushInterval，AutoScaler 变更实时生效。
  */
 class EdgeInsertRedisDimCommand extends Command
 {
@@ -72,8 +76,6 @@ class EdgeInsertRedisDimCommand extends Command
     private PrometheusExporter $exporter;
 
     private PriorityRouter $router;
-
-    private MultiDimAdaptiveBatch $adaptiveBatch;
 
     /* ==================== 普通 Channel ==================== */
     private Channel $normalChannel;
@@ -146,10 +148,6 @@ class EdgeInsertRedisDimCommand extends Command
 
     private int $activeClientCount = 0;
 
-    private int $lastScanTime = 0;
-
-    private int $cachedClientCount = 0;
-
     /* ==================== 心跳配置 ==================== */
     private int $deviceActiveTtl = 120;
 
@@ -214,6 +212,9 @@ class EdgeInsertRedisDimCommand extends Command
     private array $qpsWindow = [];
 
     private const int QPS_WINDOW_MAX = 200;
+
+    /* ==================== 流量感知 ==================== */
+    private float $lastMessageAt = 0.0;
 
     public function handle(): int
     {
@@ -328,6 +329,9 @@ class EdgeInsertRedisDimCommand extends Command
                         return;
                     }
 
+                    // ★ FEAT: 记录最后一条消息到达时间，供 detectTrafficLevel() 计算到达间隔
+                    $this->lastMessageAt = microtime(true);
+
                     $payloadLen = strlen($message);
                     if ($payloadLen > $this->maxPayloadLen) {
                         $this->warn(sprintf(
@@ -417,8 +421,6 @@ class EdgeInsertRedisDimCommand extends Command
                     if ($this->stopping) {
                         $this->info('[edge] 收到停止信号，正在退出...');
                         try {
-                            // ★ FIX: stop() 会同时置 stopping 标志；只 disconnect()
-                            // 的话 NanoMQ 内部协程仍会继续重连，优雅停机会被拖住。
                             $this->mqtt->stop();
                         } catch (Throwable) {
                             // ignore
@@ -492,7 +494,6 @@ class EdgeInsertRedisDimCommand extends Command
 
         if ($this->stopping) {
             $this->info('[edge] 快速退出模式');
-            // ★ FIX: exit(0) 前主动释放监听 socket，避免端口残留占用
             $this->exporter->stop();
             $this->mqtt?->stop();
             $this->printStats();
@@ -591,6 +592,10 @@ class EdgeInsertRedisDimCommand extends Command
                 $clientCount = $this->getActiveClientCount();
                 $this->activeClientCount = $clientCount;
 
+                // ★ FEAT: 基于实际消息流量判定等级，不再只看设备数
+                $trafficLevel = $this->detectTrafficLevel();
+
+                // Worker 数量仍主要看设备数（防雪崩 + 充分利用连接池）
                 $targetNormal = match (true) {
                     $clientCount <= 3 => 1,
                     $clientCount <= 10 => 2,
@@ -606,22 +611,43 @@ class EdgeInsertRedisDimCommand extends Command
                     default => 3,
                 };
 
-                $newBatchSize = max(10, min(500, (int) ($clientCount * 2 + 20)));
+                // ★ FEAT: batch / interval / sampleRate 由流量等级驱动
+                switch ($trafficLevel) {
+                    case 'idle':
+                        $newBatchSize = 1;
+                        $newFlushInterval = 10;
+                        $newSampleRate = 1.0;
+                        break;
 
-                $newFlushInterval = match (true) {
-                    $clientCount <= 3 => 200,
-                    $clientCount <= 10 => 100,
-                    $clientCount <= 50 => 50,
-                    $clientCount <= 200 => 20,
-                    default => 10,
-                };
+                    case 'low':
+                        $newBatchSize = 10;
+                        $newFlushInterval = 30;
+                        $newSampleRate = 1.0;
+                        break;
 
-                if ($clientCount <= 3) {
-                    $newSampleRate = $this->sampleRateMin;
-                } elseif ($clientCount <= 10) {
-                    $newSampleRate = 0.5;
-                } else {
-                    $newSampleRate = $this->sampleRateMax;
+                    case 'high':
+                        $newBatchSize = max(50, $clientCount * 2 + 20);
+                        $newFlushInterval = 10;
+                        $newSampleRate = $this->sampleRateMax;
+                        break;
+
+                    default: // 'normal'
+                        $newBatchSize = max(10, min(500, (int) ($clientCount * 2 + 20)));
+                        $newFlushInterval = match (true) {
+                            $clientCount <= 3 => 50,
+                            $clientCount <= 10 => 30,
+                            $clientCount <= 50 => 20,
+                            $clientCount <= 200 => 15,
+                            default => 10,
+                        };
+                        if ($clientCount <= 3) {
+                            $newSampleRate = $this->sampleRateMin;
+                        } elseif ($clientCount <= 10) {
+                            $newSampleRate = 0.5;
+                        } else {
+                            $newSampleRate = $this->sampleRateMax;
+                        }
+                        break;
                 }
 
                 $changed = false;
@@ -650,8 +676,9 @@ class EdgeInsertRedisDimCommand extends Command
 
                 if ($changed || $clientCount <= 5) {
                     $this->info(sprintf(
-                        '[auto-scaler] clients=%d | normal=%d high=%d | batch=%d | flush=%dms | sample=%.2f',
+                        '[auto-scaler] clients=%d traffic=%s | normal=%d high=%d | batch=%d | flush=%dms | sample=%.2f',
                         $clientCount,
+                        $trafficLevel,
                         $targetNormal,
                         $targetHigh,
                         $newBatchSize,
@@ -705,7 +732,6 @@ class EdgeInsertRedisDimCommand extends Command
             $this->highWorkers = $target;
             $this->info(sprintf('[auto-scaler] high workers %d → %d (+%d)', $current, $target, $toAdd));
         } elseif ($target < $current) {
-            // ★ FIX: 哨兵数量 = 要停的数量，确保每人一个不漏
             $toStop = $current - $target;
             for ($i = 0; $i < $toStop; $i++) {
                 try {
@@ -747,6 +773,41 @@ class EdgeInsertRedisDimCommand extends Command
         }
 
         return max(0, $this->activeDeviceCount);
+    }
+
+    /**
+     * 基于实际消息流量判定当前流量等级。
+     */
+    private function detectTrafficLevel(): string
+    {
+        $now = microtime(true);
+
+        $recent5s = 0;
+        foreach ($this->qpsWindow as $t) {
+            if (($now - $t) <= 5.0) {
+                $recent5s++;
+            }
+        }
+
+        $backlog = $this->normalBacklog;
+
+        $msgInterval = $this->lastMessageAt > 0
+            ? ($now - $this->lastMessageAt)
+            : 999.0;
+
+        if ($recent5s <= 5 && $backlog <= 3 && $msgInterval > 1.0) {
+            return 'idle';
+        }
+
+        if ($recent5s <= 20 && $backlog <= 10) {
+            return 'low';
+        }
+
+        if ($recent5s >= 100 || $backlog >= 50) {
+            return 'high';
+        }
+
+        return 'normal';
     }
 
     /* ==================== MQTT 连通性探针 ==================== */
@@ -986,11 +1047,11 @@ class EdgeInsertRedisDimCommand extends Command
         $adaptMax = $this->configInt('edge.mqtt.adapt_max_batch', 2000);
         $adaptAlpha = (float) config('edge.mqtt.adapt_alpha', 0.3);
 
-        $this->adaptiveBatch = new MultiDimAdaptiveBatch(min: $adaptMin, max: $adaptMax, alpha: $adaptAlpha);
+        $adaptiveBatch = new MultiDimAdaptiveBatch(min: $adaptMin, max: $adaptMax, alpha: $adaptAlpha);
 
         $this->router = new PriorityRouter(
             highPriorityTopics: $this->resolveHighPriorityTopics(),
-            batch: $this->adaptiveBatch,
+            batch: $adaptiveBatch,
         );
     }
 
@@ -1029,8 +1090,6 @@ class EdgeInsertRedisDimCommand extends Command
 
     private function routeToNormalChannel(array $item, string $device): void
     {
-        // ★ FIX: Swow\Channel::push() 返回 static（Channel 自身），队列满/已关闭时抛异常。
-        // 原先用 `$ok === false` 判断永远不成立，异常被 NanoMQ 回调吞掉 → 消息静默丢失。
         try {
             $this->normalChannel->push($item, 0);
         } catch (Throwable $e) {
@@ -1065,9 +1124,6 @@ class EdgeInsertRedisDimCommand extends Command
             return;
         }
 
-        // ★ FIX: push() 返回 Channel 对象，`$ret < 0` 会触发
-        // "Object of class Swow\Channel could not be converted to int"，
-        // 异常冒泡到 NanoMQ 回调，且 receivedCount / highBacklog 统计被跳过。
         try {
             $this->highChannel->push($item, 0);
         } catch (Throwable $e) {
@@ -1150,7 +1206,6 @@ class EdgeInsertRedisDimCommand extends Command
 
     private function drainWorkerPools(): void
     {
-        // 确保 MQTT 已断开
         if ($this->mqtt !== null && $this->mqtt->isRunning()) {
             $this->mqtt->stop();
         }
@@ -1223,13 +1278,11 @@ class EdgeInsertRedisDimCommand extends Command
         }
     }
 
-    /* ==================== 普通 Worker（分片版） ==================== */
+    /* ==================== 普通 Worker（分片版）★ 核心修复 ==================== */
 
     private function runNormalWorker(): void
     {
         $batch = [];
-        $capacity = max(1, $this->normalBatchSize);
-        $flushIntervalSec = max(0.02, $this->normalFlushIntervalMs / 1000); // ★ 下限 20ms
         $lastFlush = microtime(true);
         $workerId = Coroutine::getCurrent()->getId();
 
@@ -1241,20 +1294,21 @@ class EdgeInsertRedisDimCommand extends Command
                 break;
             }
 
-            // ★ FIX: Swow\Channel::pop() 的 timeout 单位是「微秒」。
-            // 原来乘 1000 的数值被当成微秒，100ms 实际只等 0.1ms，造成高频空转。
-            $timeout = $this->stopping ? 0 : max(20_000, (int)(
+            // ★ FIX: 每次循环重新读取最新配置，AutoScaler 变更实时生效
+            $capacity = max(1, $this->normalBatchSize);
+            $flushIntervalSec = max(0.02, $this->normalFlushIntervalMs / 1000);
+
+            // ★ FIX: 锁死上限 50ms，不管 batch/interval 配多大，消息最多 50ms 必写
+            $timeout = $this->stopping ? 0 : min(50_000, max(1_000, (int)(
                 ($flushIntervalSec - (microtime(true) - $lastFlush)) * 1_000_000
-            ));
+            )));
 
             $item = null;
             try {
                 /** @var array<string, mixed>|null $item */
                 $item = $this->normalChannel->pop($timeout);
             } catch (Throwable) {
-                // ★ FIX: pop 超时在 Swow 里是抛异常；超时必须按时间驱动 flush，
-                // 不能重置 $lastFlush，否则低流量下的尾批永远不落盘。
-                if ($batch !== [] && (microtime(true) - $lastFlush) >= $flushIntervalSec) {
+                if ($batch !== []) {
                     $this->flushNormalBatch($batch);
                     $batch = [];
                     $lastFlush = microtime(true);
@@ -1262,7 +1316,6 @@ class EdgeInsertRedisDimCommand extends Command
                 continue;
             }
 
-            // 以下逻辑不变...
             if ($item === self::STOP_SENTINEL) {
                 if ($batch !== []) {
                     $this->flushNormalBatch($batch);
@@ -1293,6 +1346,11 @@ class EdgeInsertRedisDimCommand extends Command
 
             $batch[] = $item;
 
+            // ★ FEAT: batch 从空变非空时重置计时起点，消除计时漂移
+            if (count($batch) === 1) {
+                $lastFlush = microtime(true);
+            }
+
             if (count($batch) >= $capacity) {
                 $this->flushNormalBatch($batch);
                 $batch = [];
@@ -1301,13 +1359,11 @@ class EdgeInsertRedisDimCommand extends Command
         }
     }
 
-    /* ==================== 高优 Worker（分片版） ==================== */
+    /* ==================== 高优 Worker（分片版）★ 同步修复 ==================== */
 
     private function runHighWorker(): void
     {
         $batch = [];
-        $capacity = 1; // 每条立即 flush
-        $flushIntervalSec = 0.02; // 20ms
         $lastFlush = microtime(true);
         $workerId = Coroutine::getCurrent()->getId();
 
@@ -1319,18 +1375,20 @@ class EdgeInsertRedisDimCommand extends Command
                 break;
             }
 
-            // ★ FIX: 微秒单位，下限 20ms（20_000us）
-            $timeout = $this->stopping ? 0 : max(20_000, (int)(
+            // ★ FIX: 每次循环重新读取最新配置
+            $capacity = max(1, $this->highBatchSize);
+            $flushIntervalSec = max(0.02, $this->highFlushIntervalMs / 1000);
+
+            $timeout = $this->stopping ? 0 : min(50_000, max(1_000, (int)(
                 ($flushIntervalSec - (microtime(true) - $lastFlush)) * 1_000_000
-            ));
+            )));
 
             $item = null;
             try {
                 /** @var array<string, mixed>|null $item */
                 $item = $this->highChannel->pop($timeout);
             } catch (Throwable) {
-                // ★ FIX: 超时分支保持计时器连续，按时间补充 flush
-                if ($batch !== [] && (microtime(true) - $lastFlush) >= $flushIntervalSec) {
+                if ($batch !== []) {
                     $this->flushHighBatch($batch);
                     $batch = [];
                     $lastFlush = microtime(true);
@@ -1369,7 +1427,6 @@ class EdgeInsertRedisDimCommand extends Command
                 continue;
             }
 
-            // ★ 确认拿到消息
             $this->line(sprintf(
                 '[WORKER:high] #%d got topic=%s device=%s',
                 $workerId,
@@ -1392,8 +1449,6 @@ class EdgeInsertRedisDimCommand extends Command
     private function runDeadLetterWorker(): void
     {
         $batch = [];
-        $capacity = max(1, $this->deadBatchSize);
-        $flushIntervalSec = max(0.001, $this->deadFlushIntervalMs / 1000);
         $lastFlush = microtime(true);
         $workerId = Coroutine::getCurrent()->getId();
 
@@ -1401,7 +1456,9 @@ class EdgeInsertRedisDimCommand extends Command
         $this->activeDeadWorkers++;
 
         while (true) {
-            // ★ FIX: 微秒单位 + 至少 1ms 下限，避免 timeout=0 时的忙循环空转
+            $capacity = max(1, $this->deadBatchSize);
+            $flushIntervalSec = max(0.001, $this->deadFlushIntervalMs / 1000);
+
             $timeout = $this->stopping ? 0 : max(1_000, (int) (
                 ($flushIntervalSec - (microtime(true) - $lastFlush)) * 1_000_000
             ));
@@ -1411,7 +1468,6 @@ class EdgeInsertRedisDimCommand extends Command
                 /** @var array<string, mixed>|null $item */
                 $item = $this->deadChannel->pop($timeout);
             } catch (Throwable) {
-                // ★ FIX: 超时按时间驱动 flush，不重置计时器
                 if ($batch !== [] && (microtime(true) - $lastFlush) >= $flushIntervalSec) {
                     $this->flushDeadLetterBatch($batch);
                     $batch = [];
@@ -1678,9 +1734,6 @@ class EdgeInsertRedisDimCommand extends Command
 
     private function collectWorkerMetrics(): void
     {
-        // ★ FIX: 原名 edge_active_normal_workers / edge_normal_backlog / edge_dropped_total
-        // 在 PrometheusExporter::reset() 中并未注册，set() 会被静默忽略；
-        // edge_received_total 是 counter，也不能用 set() 覆盖（由 inc() 累加）。
         $this->exporter->set('edge_active_workers_normal', $this->activeNormalWorkers);
         $this->exporter->set('edge_active_workers_high', $this->activeHighWorkers);
         $this->exporter->set('edge_active_workers_dead', $this->activeDeadWorkers);
@@ -1702,17 +1755,13 @@ class EdgeInsertRedisDimCommand extends Command
         $this->exporter->set('edge_qps', $this->currentQps());
         $this->exporter->set('edge_current_flush_interval_ms', $this->normalFlushIntervalMs);
         $this->exporter->set('edge_mqtt_connected', ($this->mqtt !== null && $this->mqtt->isRunning()) ? 1 : 0);
-
-        // counter 类指标一律由 inc() 累加，此处不再用 set() 覆盖
     }
 
-    /** 平均 flush 耗时（毫秒） */
     private function avgLatency(float $sum, int $times): float
     {
         return $times > 0 ? $sum / $times : 0.0;
     }
 
-    /** 最近 1 秒内收到的消息数（qpsWindow 上限 200，极高流量下会低估） */
     private function currentQps(): float
     {
         if ($this->qpsWindow === []) {
@@ -1730,7 +1779,6 @@ class EdgeInsertRedisDimCommand extends Command
         return (float) $hits;
     }
 
-    /** 记录本批消息在 Channel 中的平均等待时间（毫秒） */
     private function recordWaitMs(string $channel, array $batch): void
     {
         $now = microtime(true);
@@ -1817,7 +1865,6 @@ class EdgeInsertRedisDimCommand extends Command
 
     private function debugWorker(string $type, int $workerId, string $message): void
     {
-        // Laravel 内置：php artisan xxx -v / -vv / -vvv 时 $this->output->isVerbose() 为 true
         if ($this->output->isVerbose()) {
             $this->line(sprintf('[WORKER:%s] #%d %s', $type, $workerId, $message));
         }
