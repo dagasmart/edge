@@ -1,11 +1,12 @@
 <?php
+
 declare(strict_types=1);
+use DagaSmart\BizAdmin\Middleware\Authenticate;
+use DagaSmart\BizAdmin\Middleware\Permission;
 use DagaSmart\Edge\Http\Controllers;
 use DagaSmart\Edge\Http\Middleware;
 use Illuminate\Routing\Router;
 use Illuminate\Support\Facades\Route;
-use DagaSmart\BizAdmin\Middleware\Authenticate;
-use DagaSmart\BizAdmin\Middleware\Permission;
 
 // 需登录与鉴权
 Route::group([
@@ -20,7 +21,7 @@ Route::group([
     ], function (Router $router) {
 
         Route::post('auth', [Controllers\EdgeController::class, 'auth'])
-        ->withoutMiddleware([Permission::class, Authenticate::class, Middleware\Middleware::class]);
+            ->withoutMiddleware([Permission::class, Authenticate::class, Middleware\Middleware::class]);
 
         Route::post('super', [Controllers\EdgeController::class, 'super'])
             ->withoutMiddleware([Permission::class, Authenticate::class]);
@@ -45,5 +46,3 @@ Route::group([
 
 // 免登录无限制
 // Route::get('official', [Controllers\OfficialController::class, 'index'])->withoutMiddleware([Authenticate::class, Permission::class]);
-
-

@@ -1,5 +1,7 @@
 <?php
+
 declare(strict_types=1);
+
 namespace DagaSmart\Edge\Console\Commands;
 
 use DagaSmart\Edge\Models\EdgeAuthorize;
@@ -39,8 +41,8 @@ class EdgeSyncRedisCommand extends Command
 
     public function handle(): int
     {
-        $force   = $this->option('force');
-        $dryRun  = $this->option('dry-run');
+        $force = $this->option('force');
+        $dryRun = $this->option('dry-run');
         $service = $this->option('service');
 
         $this->info('╔══════════════════════════════════════════╗');
@@ -56,7 +58,7 @@ class EdgeSyncRedisCommand extends Command
         // ---- 构建查询 ----
         $query = EdgeAuthorize::query();
 
-        if (!$force) {
+        if (! $force) {
             $query->where('active', true);
         }
 
@@ -66,7 +68,7 @@ class EdgeSyncRedisCommand extends Command
 
         $total = $query->count();
         $activeCount = EdgeAuthorize::query()
-            ->when($service, fn($q) => $q->where('service', $service))
+            ->when($service, fn ($q) => $q->where('service', $service))
             ->where('active', true)
             ->count();
         $inactiveCount = $total - $activeCount;
@@ -78,26 +80,28 @@ class EdgeSyncRedisCommand extends Command
 
         if ($total === 0) {
             $this->warn('没有找到任何记录，退出。');
+
             return self::SUCCESS;
         }
 
         // ---- 逐条处理 ----
-        $synced  = 0;
+        $synced = 0;
         $removed = 0;
         $skipped = 0;
-        $errors  = 0;
+        $errors = 0;
 
         $bar = $this->output->createProgressBar($total);
         $bar->start();
 
         $query->chunkById(100, function ($devices) use (
-            $dryRun, $force, &$synced, &$removed, &$skipped, &$errors, $bar
+            $dryRun, &$synced, &$removed, &$skipped, &$errors, $bar
         ) {
             foreach ($devices as $device) {
                 try {
                     if (empty($device->client_id) || empty($device->username)) {
                         $skipped++;
                         $bar->advance();
+
                         continue;
                     }
 
@@ -105,6 +109,7 @@ class EdgeSyncRedisCommand extends Command
                         $action = $device->active ? 'SET' : 'DEL';
                         $this->line("  [{$action}] device:secret:{$device->client_id}:{$device->username}");
                         $bar->advance();
+
                         continue;
                     }
 
@@ -118,7 +123,7 @@ class EdgeSyncRedisCommand extends Command
                 } catch (\Throwable $e) {
                     $errors++;
                     Log::channel('edge')->error('edge:sync-redis: single device failed', [
-                        'error'  => $e->getMessage(),
+                        'error' => $e->getMessage(),
                         'device' => $device->only(['id', 'client_id', 'username']),
                     ]);
                 }
@@ -146,12 +151,12 @@ class EdgeSyncRedisCommand extends Command
 
         // 写一条汇总日志
         Log::channel('edge')->info('edge:sync-redis completed', [
-            'total'   => $total,
-            'synced'  => $synced,
+            'total' => $total,
+            'synced' => $synced,
             'removed' => $removed,
             'skipped' => $skipped,
-            'errors'  => $errors,
-            'force'   => $force,
+            'errors' => $errors,
+            'force' => $force,
             'dry_run' => $dryRun,
             'service' => $service,
         ]);

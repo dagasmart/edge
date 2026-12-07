@@ -1,4 +1,5 @@
 <?php
+
 /**
  * 边缘网关配置变更快照表（审计追踪 + 按批次回滚）
  */
@@ -11,6 +12,7 @@ use Illuminate\Support\Facades\Schema;
 return new class extends Migration
 {
     protected $connection = 'master';
+
     private string $name = 'mcs_edge_gateway_config_snapshot';
 
     public function up(): void
@@ -98,18 +100,18 @@ return new class extends Migration
 
         $data = $rows->map(function ($row) use ($now) {
             return [
-                'config_id'     => $row->id,
-                'config_key'    => $row->key,
-                'group'         => $row->group,
-                'value_before'  => null,
-                'value_after'   => $row->value,
-                'type'          => $row->type,
-                'action'        => 'create',
-                'operator_id'   => null,
+                'config_id' => $row->id,
+                'config_key' => $row->key,
+                'group' => $row->group,
+                'value_before' => null,
+                'value_after' => $row->value,
+                'type' => $row->type,
+                'action' => 'create',
+                'operator_id' => null,
                 'operator_type' => 'migration',
-                'reason'        => 'baseline snapshot on table creation',
-                'batch'         => 'baseline',
-                'snapshot_at'   => $now,
+                'reason' => 'baseline snapshot on table creation',
+                'batch' => 'baseline',
+                'snapshot_at' => $now,
             ];
         })->toArray();
 

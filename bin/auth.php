@@ -25,10 +25,10 @@ function authRespond(ServerConnection $conn, bool $allow, string $reason, int $h
         : ($allow ? 200 : 403);
 
     respondJson($conn, [
-        'result'  => $allow ? 'allow' : 'deny',
-        'code'    => $allow ? 0 : 1,
+        'result' => $allow ? 'allow' : 'deny',
+        'code' => $allow ? 0 : 1,
         'message' => $allow ? 'success' : $reason,
-        'data'    => [
+        'data' => [
             'result' => $allow ? 'allow' : 'deny',
             'reason' => $reason,
         ],
@@ -63,9 +63,10 @@ function getOnlineMode(): string
 function getDeviceSecret(string $clientId, string $username): ?string
 {
     // 1. 严格按 client_id + username 拼 key
-    $key = 'device:secret:' . $clientId . ':' . $username;
+    $key = 'device:secret:'.$clientId.':'.$username;
     $val = withRedisForKey($key, static function (Redis $conn) use ($key): mixed {
         $v = $conn->get($key);
+
         return $v !== false ? (string) $v : null;
     });
     if ($val !== null && $val !== '') {
@@ -81,6 +82,7 @@ function getDeviceSecret(string $clientId, string $username): ?string
             });
         } catch (Throwable) {
         }
+
         return $secret;
     }
 
@@ -92,61 +94,66 @@ function fallbackToPg(string $clientId, string $username): ?string
     $baseUrl = authFallbackUrl();
     if ($baseUrl === '') {
         debugLog('fallbackToPg: EDGE_AUTH_FALLBACK_URL not configured');
+
         return null;
     }
 
     $token = (string) getenv('EDGE_INTERNAL_TOKEN');
     if ($token === '') {
         debugLog('fallbackToPg: EDGE_INTERNAL_TOKEN not configured');
+
         return null;
     }
 
     $url = rtrim($baseUrl, '/')
-        . '/extension/edge/auth/fallback'
-        . '?client_id=' . rawurlencode($clientId)
-        . '&username=' . rawurlencode($username)
-        . '&service=nano';
+        .'/extension/edge/auth/fallback'
+        .'?client_id='.rawurlencode($clientId)
+        .'&username='.rawurlencode($username)
+        .'&service=nano';
 
     try {
         $ch = curl_init($url);
         curl_setopt_array($ch, [
             CURLOPT_RETURNTRANSFER => true,
-            CURLOPT_TIMEOUT       => 2,
+            CURLOPT_TIMEOUT => 2,
             CURLOPT_CONNECTTIMEOUT => 1,
-            CURLOPT_HTTPHEADER    => [
-                'X-Edge-Internal: ' . $token,
+            CURLOPT_HTTPHEADER => [
+                'X-Edge-Internal: '.$token,
                 'Accept: application/json',
             ],
         ]);
 
-        $response  = curl_exec($ch);
+        $response = curl_exec($ch);
         $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-        $error    = curl_error($ch);
+        $error = curl_error($ch);
         curl_close($ch);
 
         if ($error !== '') {
-            fwrite(STDERR, '[fallbackToPg] curl error: ' . $error . PHP_EOL);
+            fwrite(STDERR, '[fallbackToPg] curl error: '.$error.PHP_EOL);
+
             return null;
         }
 
-        if ($httpCode !== 200 || !is_string($response) || $response === '') {
+        if ($httpCode !== 200 || ! is_string($response) || $response === '') {
             debugLog(sprintf(
                 'fallbackToPg: upstream returned %d for client=%s user=%s',
                 $httpCode,
                 $clientId,
                 $username
             ));
+
             return null;
         }
 
         $data = json_decode($response, true, 512, JSON_THROW_ON_ERROR);
-        if (!is_array($data) || !isset($data['password'])) {
+        if (! is_array($data) || ! isset($data['password'])) {
             return null;
         }
 
         return (string) $data['password'];
     } catch (Throwable $e) {
-        fwrite(STDERR, '[fallbackToPg] ' . $e->getMessage() . PHP_EOL);
+        fwrite(STDERR, '[fallbackToPg] '.$e->getMessage().PHP_EOL);
+
         return null;
     }
 }
@@ -170,10 +177,12 @@ function authFallbackUrl(): string
             $port = $parts['port'] ?? null;
             $scheme = ($parts['scheme'] ?? 'http');
             if ($port !== null) {
-                return $scheme . '://' . $host . ':' . $port;
+                return $scheme.'://'.$host.':'.$port;
             }
-            return $scheme . '://' . $host;
+
+            return $scheme.'://'.$host;
         }
+
         return '';
     }
 
@@ -187,7 +196,7 @@ function authFallbackUrl(): string
         $port = 8000;
     }
 
-    return 'http://' . $host . ':' . $port;
+    return 'http://'.$host.':'.$port;
 }
 
 /* ==================== 认证 ==================== */
@@ -195,14 +204,14 @@ function authFallbackUrl(): string
 function authenticateDevice(string $clientId, string $username, string $password): array
 {
     // 打印 设备:用户:密码
-    //fwrite(STDERR, '[clientAccess] ' . $clientId . ':' . $username . ':' . $password . PHP_EOL);
+    // fwrite(STDERR, '[clientAccess] ' . $clientId . ':' . $username . ':' . $password . PHP_EOL);
 
     $hash = getDeviceSecret($clientId, $username);
     if ($hash === null) {
         return ['ok' => false, 'reason' => 'no secret'];
     }
 
-    if (!password_verify($password, $hash)) {
+    if (! password_verify($password, $hash)) {
         return ['ok' => false, 'reason' => 'password mismatch'];
     }
 
@@ -213,14 +222,14 @@ function authenticateDevice(string $clientId, string $username, string $password
 
 function acquireClientOnline(string $clientId, int $ttl = 60): bool
 {
-    $key = 'auth:online:' . $clientId;
+    $key = 'auth:online:'.$clientId;
 
     try {
         $ok = withRedisForKey($key, static function (Redis $conn) use ($key, $ttl) {
             return $conn->set($key, '1', ['NX', 'EX' => $ttl]);
         });
 
-        if (!$ok) {
+        if (! $ok) {
             // 已存在（同 client_id 重连），续期
             withRedisForKey($key, static function (Redis $conn) use ($key, $ttl) {
                 $conn->expire($key, $ttl);
@@ -229,20 +238,21 @@ function acquireClientOnline(string $clientId, int $ttl = 60): bool
 
         return true;
     } catch (Throwable $e) {
-        fwrite(STDERR, '[acquireClientOnline] ' . $e->getMessage() . PHP_EOL);
+        fwrite(STDERR, '[acquireClientOnline] '.$e->getMessage().PHP_EOL);
+
         return false;
     }
 }
 
 function releaseClientOnline(string $clientId): void
 {
-    $key = 'auth:online:' . $clientId;
+    $key = 'auth:online:'.$clientId;
     try {
         withRedisForKey($key, static function (Redis $conn) use ($key): void {
             $conn->del($key);
         });
     } catch (Throwable $e) {
-        fwrite(STDERR, '[releaseClientOnline] ' . $e->getMessage() . PHP_EOL);
+        fwrite(STDERR, '[releaseClientOnline] '.$e->getMessage().PHP_EOL);
     }
 }
 
@@ -250,7 +260,7 @@ function releaseClientOnline(string $clientId): void
 
 function acquireUserOnline(string $username, string $clientId, int $ttl = 60): bool
 {
-    $key = 'auth:online:' . $username;
+    $key = 'auth:online:'.$username;
 
     $script = <<<'LUA'
 local cur = redis.call('GET', KEYS[1])
@@ -272,7 +282,7 @@ LUA;
 
         if ($ret === 0) {
             fwrite(STDOUT, sprintf(
-                '[acquireUserOnline] DENY conflict clientid=%s username=%s (already online elsewhere)' . PHP_EOL,
+                '[acquireUserOnline] DENY conflict clientid=%s username=%s (already online elsewhere)'.PHP_EOL,
                 $clientId,
                 $username
             ));
@@ -280,20 +290,21 @@ LUA;
 
         return $ret === 1;
     } catch (Throwable $e) {
-        fwrite(STDERR, '[acquireUserOnline] ' . $e->getMessage() . PHP_EOL);
+        fwrite(STDERR, '[acquireUserOnline] '.$e->getMessage().PHP_EOL);
+
         return false;
     }
 }
 
 function releaseUserOnline(string $username): void
 {
-    $key = 'auth:online:' . $username;
+    $key = 'auth:online:'.$username;
     try {
         withRedisForKey($key, static function (Redis $conn) use ($key): void {
             $conn->del($key);
         });
     } catch (Throwable $e) {
-        fwrite(STDERR, '[releaseUserOnline] ' . $e->getMessage() . PHP_EOL);
+        fwrite(STDERR, '[releaseUserOnline] '.$e->getMessage().PHP_EOL);
     }
 }
 
@@ -301,7 +312,7 @@ function releaseUserOnline(string $username): void
 
 function trackClientToUser(string $clientId, string $username): void
 {
-    $key = 'auth:client_user_map:' . $clientId;
+    $key = 'auth:client_user_map:'.$clientId;
     try {
         withRedisForKey($key, static function (Redis $conn) use ($key, $username): void {
             $conn->setex($key, 300, $username);
@@ -312,7 +323,7 @@ function trackClientToUser(string $clientId, string $username): void
 
 function untrackClientToUser(string $clientId): void
 {
-    $key = 'auth:client_user_map:' . $clientId;
+    $key = 'auth:client_user_map:'.$clientId;
     try {
         withRedisForKey($key, static function (Redis $conn) use ($key): void {
             $conn->del($key);
@@ -333,10 +344,11 @@ function acquireOnlineLock(string $clientId, string $username, int $ttl = 60): b
 
         case 'both':
             $userOk = acquireUserOnline($username, $clientId, $ttl);
-            if (!$userOk) {
+            if (! $userOk) {
                 return false;
             }
             trackClientToUser($clientId, $username);
+
             return true;
 
         case 'client_id':
@@ -393,19 +405,20 @@ function handleDisconnect(ServerConnection $conn, ServerRequest $req): void
             'result' => 'error',
             'reason' => 'missing client_id',
         ], 400);
+
         return;
     }
 
     releaseOnlineLock($clientId, $username);
 
     fwrite(STDOUT, sprintf(
-        '[EdgeAuth] [disconnect] clientId=%s username=%s online lock released' . PHP_EOL,
+        '[EdgeAuth] [disconnect] clientId=%s username=%s online lock released'.PHP_EOL,
         $clientId,
         $username
     ));
 
     respondJson($conn, [
-        'result'   => 'ok',
+        'result' => 'ok',
         'released' => true,
     ], 200);
 }
@@ -436,19 +449,20 @@ function handleRelease(ServerConnection $conn, ServerRequest $req): void
             'result' => 'error',
             'reason' => 'missing client_id',
         ], 400);
+
         return;
     }
 
     releaseOnlineLock($clientId, $username);
 
     fwrite(STDOUT, sprintf(
-        '[EdgeAuth] [release] clientId=%s username=%s lock manually released' . PHP_EOL,
+        '[EdgeAuth] [release] clientId=%s username=%s lock manually released'.PHP_EOL,
         $clientId,
         $username
     ));
 
     respondJson($conn, [
-        'result'   => 'ok',
+        'result' => 'ok',
         'released' => true,
     ], 200);
 }
@@ -478,24 +492,28 @@ function handleAuth(ServerConnection $conn, ServerRequest $req): void
     if ($clientId === '' || $username === '') {
         metricsInc('auth_fail');
         authRespond($conn, false, 'missing client_id / username');
+
         return;
     }
 
     if (isClientBlocked($clientId)) {
         metricsInc('auth_fail');
         authRespond($conn, false, 'client_blocked');
+
         return;
     }
 
     if ($password === '') {
         metricsInc('auth_fail');
         authRespond($conn, false, 'missing password');
+
         return;
     }
 
-    if (!concurrencyAcquire()) {
+    if (! concurrencyAcquire()) {
         metricsInc('auth_fail');
         authRespond($conn, false, 'overloaded');
+
         return;
     }
 
@@ -505,15 +523,17 @@ function handleAuth(ServerConnection $conn, ServerRequest $req): void
         metricsInc('auth_fail');
         metricsInc('device_concurrency_exceeded');
         authRespond($conn, false, 'device_overloaded');
+
         return;
     }
 
-    $rateKey = 'rate:' . $clientId;
+    $rateKey = 'rate:'.$clientId;
     if (rateLimited($rateKey)) {
         deviceConcurrencyRelease($deviceToken);
         concurrencyRelease();
         metricsInc('auth_fail');
         authRespond($conn, false, 'rate_limited');
+
         return;
     }
 
@@ -522,18 +542,19 @@ function handleAuth(ServerConnection $conn, ServerRequest $req): void
         $authenticated = $result['ok'] ?? false;
         $reason = $result['reason'] ?? 'unknown';
 
-        if (!$authenticated) {
+        if (! $authenticated) {
             if (in_array($reason, ['password mismatch', 'no secret'], true)) {
                 recordClientFail($clientId);
             }
             metricsInc('auth_fail');
             authRespond($conn, false, $reason);
+
             return;
         }
 
         // 认证通过，清除 fail/block 计数
-        $failKey  = 'fail:' . $clientId;
-        $blockKey = 'block:' . $clientId;
+        $failKey = 'fail:'.$clientId;
+        $blockKey = 'block:'.$clientId;
         try {
             withRedisForKey($failKey, static function (Redis $conn) use ($failKey, $blockKey): void {
                 $conn->del($failKey, $blockKey);
@@ -545,12 +566,13 @@ function handleAuth(ServerConnection $conn, ServerRequest $req): void
 
         // 获取在线锁（模式由 MQTT_AUTH_ONLINE_MODE 控制）
         $onlineOk = acquireOnlineLock($clientId, $username, 60);
-        if (!$onlineOk) {
+        if (! $onlineOk) {
             deviceConcurrencyRelease($deviceToken);
             concurrencyRelease();
             metricsInc('auth_fail');
             metricsInc('auth_conflict');
             authRespond($conn, false, 'already_online_elsewhere');
+
             return;
         }
 

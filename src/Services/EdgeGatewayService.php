@@ -1,5 +1,7 @@
 <?php
+
 declare(strict_types=1);
+
 namespace DagaSmart\Edge\Services;
 
 use DagaSmart\Edge\Models\EdgeAuthorize;
@@ -33,18 +35,19 @@ class EdgeGatewayService extends AdminService
             ->where('username', $username)
             ->where('active', true);
 
-        if (!empty($service)) {
+        if (! empty($service)) {
             $query->where('service', $service);
         }
 
         $user = $query->first();
 
-        if (!$user) {
+        if (! $user) {
             Log::channel('edge')->warning('EdgeGateway auth: user not found', [
                 'username' => $username,
-                'service'  => $service,
+                'service' => $service,
                 'clientid' => $clientid,
             ]);
+
             return null;
         }
 
@@ -58,6 +61,7 @@ class EdgeGatewayService extends AdminService
                 'username' => $username,
                 'clientid' => $clientid,
             ]);
+
             return null;
         }
 
@@ -70,6 +74,7 @@ class EdgeGatewayService extends AdminService
             'username' => $username,
             'clientid' => $clientid,
         ]);
+
         return null;
     }
 
@@ -107,30 +112,32 @@ class EdgeGatewayService extends AdminService
         $prefix = $clientid;
 
         if ($access === 2) {
-            $pattern = '#^' . preg_quote($prefix, '#') . '/up(/|$)#';
+            $pattern = '#^'.preg_quote($prefix, '#').'/up(/|$)#';
             $allowed = (bool) preg_match($pattern, $topic);
 
-            if (!$allowed) {
+            if (! $allowed) {
                 Log::channel('edge')->info('EdgeGateway acl: publish denied', [
                     'clientid' => $clientid,
-                    'topic'    => $topic,
+                    'topic' => $topic,
                 ]);
             }
+
             return $allowed;
         }
 
         if ($access === 1) {
-            $pattern1 = '#^' . preg_quote($prefix, '#') . '/down(/|$)#';
-            $pattern2 = '#^' . preg_quote($prefix, '#') . '/up/response(/|$)#';
+            $pattern1 = '#^'.preg_quote($prefix, '#').'/down(/|$)#';
+            $pattern2 = '#^'.preg_quote($prefix, '#').'/up/response(/|$)#';
 
             $allowed = (bool) (preg_match($pattern1, $topic) || preg_match($pattern2, $topic));
 
-            if (!$allowed) {
+            if (! $allowed) {
                 Log::channel('edge')->info('EdgeGateway acl: subscribe denied', [
                     'clientid' => $clientid,
-                    'topic'    => $topic,
+                    'topic' => $topic,
                 ]);
             }
+
             return $allowed;
         }
 
@@ -145,6 +152,7 @@ class EdgeGatewayService extends AdminService
     protected function isHmacSignature(string $password): bool
     {
         $parts = explode('|', $password);
+
         return count($parts) === 3 && strlen($parts[0]) > 0 && is_numeric($parts[1]);
     }
 
@@ -157,22 +165,23 @@ class EdgeGatewayService extends AdminService
             return false;
         }
 
-        $parts     = explode('|', $password, 3);
-        $b64Sign   = $parts[0];
+        $parts = explode('|', $password, 3);
+        $b64Sign = $parts[0];
         $timestamp = $parts[1];
-        $nonce     = $parts[2];
+        $nonce = $parts[2];
 
         // 时间窗口 ±300s
         if (abs(time() - (int) $timestamp) > 300) {
             Log::channel('edge')->warning('EdgeGateway acl: timestamp expired', [
                 'timestamp' => $timestamp,
-                'now'       => time(),
+                'now' => time(),
             ]);
+
             return false;
         }
 
         $redisKey = "device:secret:{$clientid}:{$username}";
-        $secret   = null;
+        $secret = null;
 
         try {
             $redis = app('redis')->connection('edge');
@@ -185,18 +194,20 @@ class EdgeGatewayService extends AdminService
             Log::channel('edge')->warning('EdgeGateway acl: secret not found in Redis', [
                 'key' => $redisKey,
             ]);
+
             return false;
         }
 
-        $payload  = "{$clientid}|{$username}|{$timestamp}|{$nonce}";
-        $rawSign  = hash_hmac('sha256', $payload, $secret, true);
+        $payload = "{$clientid}|{$username}|{$timestamp}|{$nonce}";
+        $rawSign = hash_hmac('sha256', $payload, $secret, true);
         $expected = rtrim(strtr(base64_encode($rawSign), '+/', '-_'), '=');
 
-        if (!hash_equals($expected, $b64Sign)) {
+        if (! hash_equals($expected, $b64Sign)) {
             Log::channel('edge')->warning('EdgeGateway acl: signature mismatch', [
                 'clientid' => $clientid,
                 'username' => $username,
             ]);
+
             return false;
         }
 
@@ -209,15 +220,17 @@ class EdgeGatewayService extends AdminService
     protected function getSecretFromNativeRedis(string $clientid, string $username): ?string
     {
         try {
-            $redis = new \Redis();
+            $redis = new \Redis;
             $redis->connect('127.0.0.1', 16379, 2);
             $redis->auth('uApDVQD7');
             $redis->select(2);
+
             return $redis->get("device:secret:{$clientid}:{$username}") ?: null;
         } catch (\Exception $e) {
             Log::channel('edge')->error('EdgeGateway: native redis failed', [
                 'error' => $e->getMessage(),
             ]);
+
             return null;
         }
     }
@@ -233,20 +246,21 @@ class EdgeGatewayService extends AdminService
             return;
         }
 
-        $key   = "device:secret:{$device->client_id}:{$device->username}";
-        $redis = new \Redis();
+        $key = "device:secret:{$device->client_id}:{$device->username}";
+        $redis = new \Redis;
 
         try {
             $redis->connect('127.0.0.1', 16379, 2);
             $redis->auth('uApDVQD7');
             $redis->select(2);
 
-            if (!$device->active) {
+            if (! $device->active) {
                 $redis->del($key);
                 Log::channel('edge')->info('EdgeAuth Redis: key removed (inactive)', [
-                    'key'     => $key,
+                    'key' => $key,
                     'service' => $device->service,
                 ]);
+
                 return;
             }
 
@@ -256,22 +270,26 @@ class EdgeGatewayService extends AdminService
                 Log::channel('edge')->warning('EdgeAuth Redis: secret not found, key removed', [
                     'key' => $key,
                 ]);
+
                 return;
             }
 
             $redis->set($key, $secret);
             Log::channel('edge')->info('EdgeAuth Redis: key synced', [
-                'key'     => $key,
+                'key' => $key,
                 'service' => $device->service,
-                'len'     => strlen($secret),
+                'len' => strlen($secret),
             ]);
         } catch (\Exception $e) {
             Log::channel('edge')->error('EdgeAuth Redis: sync failed', [
                 'error' => $e->getMessage(),
-                'key'   => $key,
+                'key' => $key,
             ]);
         } finally {
-            try { $redis->close(); } catch (\Exception $e) {}
+            try {
+                $redis->close();
+            } catch (\Exception $e) {
+            }
         }
     }
 
@@ -284,8 +302,8 @@ class EdgeGatewayService extends AdminService
             return;
         }
 
-        $key   = "device:secret:{$device->client_id}:{$device->username}";
-        $redis = new \Redis();
+        $key = "device:secret:{$device->client_id}:{$device->username}";
+        $redis = new \Redis;
 
         try {
             $redis->connect('127.0.0.1', 16379, 2);
@@ -293,16 +311,19 @@ class EdgeGatewayService extends AdminService
             $redis->select(2);
             $redis->del($key);
             Log::channel('edge')->info('EdgeAuth Redis: key removed (deleted)', [
-                'key'     => $key,
+                'key' => $key,
                 'service' => $device->service,
             ]);
         } catch (\Exception $e) {
             Log::channel('edge')->error('EdgeAuth Redis: remove failed', [
                 'error' => $e->getMessage(),
-                'key'   => $key,
+                'key' => $key,
             ]);
         } finally {
-            try { $redis->close(); } catch (\Exception $e) {}
+            try {
+                $redis->close();
+            } catch (\Exception $e) {
+            }
         }
     }
 
@@ -314,18 +335,16 @@ class EdgeGatewayService extends AdminService
      */
     protected function getSecretForDevice(EdgeAuthorize $device): ?string
     {
-        if (!empty($device->secret)) {
+        if (! empty($device->secret)) {
             return $device->secret;
         }
 
         Log::channel('edge')->warning('EdgeAuth: device has no secret in DB', [
             'client_id' => $device->client_id,
-            'username'  => $device->username,
-            'id'        => $device->id ?? null,
+            'username' => $device->username,
+            'id' => $device->id ?? null,
         ]);
 
         return null;
     }
-
-
 }

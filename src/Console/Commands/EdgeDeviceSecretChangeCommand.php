@@ -1,5 +1,7 @@
 <?php
+
 declare(strict_types=1);
+
 namespace DagaSmart\Edge\Console\Commands;
 
 use DagaSmart\Edge\Facades\EdgeAuth;
@@ -23,7 +25,7 @@ class EdgeDeviceSecretChangeCommand extends Command
 
     public function handle(): int
     {
-        $db = (int)$this->option('db');
+        $db = (int) $this->option('db');
         $redis = Redis::connection()->client();
         if (method_exists($redis, 'select')) {
             $redis->select($db);
@@ -41,8 +43,9 @@ class EdgeDeviceSecretChangeCommand extends Command
 
         // 单设备模式
         $clientId = $this->argument('clientId') ?: $this->ask('请输入设备ID');
-        if (!$clientId) {
+        if (! $clientId) {
             $this->error('设备ID不能为空');
+
             return self::FAILURE;
         }
 
@@ -51,15 +54,15 @@ class EdgeDeviceSecretChangeCommand extends Command
 
     private function rotateSingle(string $clientId): int
     {
-        $secretLen = (int)$this->option('secret-len');
-        $grace     = (int)$this->option('grace');
-        $dryRun    = (bool)$this->option('dry-run');
+        $secretLen = (int) $this->option('secret-len');
+        $grace = (int) $this->option('grace');
+        $dryRun = (bool) $this->option('dry-run');
 
         $this->info("=== 轮换设备密钥: {$clientId} ===");
 
         // 1. 读取旧密钥
         $oldSecret = Redis::get("device:secret:{$clientId}");
-        if (!$oldSecret && !$dryRun) {
+        if (! $oldSecret && ! $dryRun) {
             $this->warn("设备 {$clientId} 没有旧密钥，将直接创建新密钥");
         }
 
@@ -67,8 +70,8 @@ class EdgeDeviceSecretChangeCommand extends Command
         $newSecret = $this->generateSecret($secretLen);
 
         // 3. 显示信息
-        $this->line("旧密钥: " . ($oldSecret ? substr($oldSecret, 0, 16) . '...' : '（无）'));
-        $this->line("新密钥: " . substr($newSecret, 0, 16) . '...');
+        $this->line('旧密钥: '.($oldSecret ? substr($oldSecret, 0, 16).'...' : '（无）'));
+        $this->line('新密钥: '.substr($newSecret, 0, 16).'...');
         $this->line("过渡期: {$grace}s");
 
         if ($dryRun) {
@@ -76,6 +79,7 @@ class EdgeDeviceSecretChangeCommand extends Command
             $creds = EdgeAuth::sign($clientId, $newSecret);
             $this->line("\n新密钥签名示例:");
             $this->line("password: {$creds['password']}");
+
             return self::SUCCESS;
         }
 
@@ -86,13 +90,13 @@ class EdgeDeviceSecretChangeCommand extends Command
         }
 
         Redis::set("device:secret:{$clientId}", $newSecret);
-        $this->info("新密钥已写入");
+        $this->info('新密钥已写入');
 
         Redis::del("auth:hmac:{$clientId}");
-        $this->line("认证缓存已清除");
+        $this->line('认证缓存已清除');
 
         if ($this->option('revoke-old') && $grace > 0) {
-            $this->line("过渡期结束后旧密钥自动失效（Redis key 过期）");
+            $this->line('过渡期结束后旧密钥自动失效（Redis key 过期）');
         }
 
         // 5. 生成签名示例
@@ -119,15 +123,16 @@ class EdgeDeviceSecretChangeCommand extends Command
 
     private function rotateBatchFromFile(string $file): int
     {
-        if (!file_exists($file)) {
+        if (! file_exists($file)) {
             $this->error("文件不存在: {$file}");
+
             return self::FAILURE;
         }
 
         $lines = array_filter(array_map('trim', file($file)));
-        $this->info("批量轮换: " . count($lines) . " 个设备");
+        $this->info('批量轮换: '.count($lines).' 个设备');
 
-        $dryRun = (bool)$this->option('dry-run');
+        $dryRun = (bool) $this->option('dry-run');
         if ($dryRun) {
             $this->warn('DRY RUN 模式 — 不会写入 Redis');
         }
@@ -136,15 +141,15 @@ class EdgeDeviceSecretChangeCommand extends Command
         $bar->start();
 
         $success = 0;
-        $failed  = 0;
+        $failed = 0;
 
         foreach ($lines as $clientId) {
             try {
-                $this->doRotate($clientId, (int)$this->option('secret-len'), (int)$this->option('grace'), $dryRun);
+                $this->doRotate($clientId, (int) $this->option('secret-len'), (int) $this->option('grace'), $dryRun);
                 $success++;
             } catch (Throwable $e) {
                 $failed++;
-                $this->warn("\n失败: {$clientId} — " . $e->getMessage());
+                $this->warn("\n失败: {$clientId} — ".$e->getMessage());
             }
             $bar->advance();
         }
@@ -152,6 +157,7 @@ class EdgeDeviceSecretChangeCommand extends Command
         $bar->finish();
         $this->newLine(2);
         $this->info("成功: {$success} | 失败: {$failed}");
+
         return $failed > 0 ? self::FAILURE : self::SUCCESS;
     }
 
@@ -165,6 +171,7 @@ class EdgeDeviceSecretChangeCommand extends Command
 
         if (empty($keys)) {
             $this->info("前缀 {$prefix} 未找到任何设备");
+
             return self::SUCCESS;
         }
 
@@ -173,12 +180,12 @@ class EdgeDeviceSecretChangeCommand extends Command
         $clientIds = [];
         foreach ($keys as $key) {
             $key = str_replace($prefix_str, '', $key);
-            $clientIds[] = substr($key, strlen("device:secret:"));
+            $clientIds[] = substr($key, strlen('device:secret:'));
         }
 
-        $this->info("前缀 {$prefix} 找到 " . count($clientIds) . " 个设备");
+        $this->info("前缀 {$prefix} 找到 ".count($clientIds).' 个设备');
 
-        $dryRun = (bool)$this->option('dry-run');
+        $dryRun = (bool) $this->option('dry-run');
         if ($dryRun) {
             $this->warn('DRY RUN 模式 — 不会写入 Redis');
         }
@@ -187,11 +194,11 @@ class EdgeDeviceSecretChangeCommand extends Command
         $bar->start();
 
         $success = 0;
-        $failed  = 0;
+        $failed = 0;
 
         foreach ($clientIds as $clientId) {
             try {
-                $this->doRotate($clientId, (int)$this->option('secret-len'), (int)$this->option('grace'), $dryRun);
+                $this->doRotate($clientId, (int) $this->option('secret-len'), (int) $this->option('grace'), $dryRun);
                 $success++;
             } catch (Throwable $e) {
                 $failed++;
@@ -203,6 +210,7 @@ class EdgeDeviceSecretChangeCommand extends Command
         $bar->finish();
         $this->newLine();
         $this->info("批量轮换完成: 成功 {$success} | 失败 {$failed}");
+
         return $failed > 0 ? self::FAILURE : self::SUCCESS;
     }
 

@@ -1,5 +1,7 @@
 <?php
+
 declare(strict_types=1);
+
 namespace DagaSmart\Edge\Jobs;
 
 use Carbon\CarbonInterface;
@@ -22,7 +24,7 @@ use Throwable;
  * 2. updateOrCreate  —— 唯一键冲突时静默覆盖，与 migration 的 UNIQUE 约束配合实现幂等
  * 3. 不抛异常给 broker —— 入库失败只记日志，由 failed_jobs 表兜底 + queue:retry 重跑
  */
-class EdgeDataQueue implements ShouldQueue, ShouldBeUnique
+class EdgeDataQueue implements ShouldBeUnique, ShouldQueue
 {
     use Dispatchable;
     use InteractsWithQueue;
@@ -32,9 +34,13 @@ class EdgeDataQueue implements ShouldQueue, ShouldBeUnique
     /* ============ 队列行为配置 ============ */
 
     public int $tries = 3;
+
     public int $timeout = 30;
+
     public array $backoff = [5, 15, 30];
+
     public $queue = 'edge-data';
+
     public int $uniqueFor = 300;
 
     /* ============ 任务载荷 ============ */
@@ -63,9 +69,9 @@ class EdgeDataQueue implements ShouldQueue, ShouldBeUnique
     public function uniqueId(): string
     {
         return 'edge_data:'
-            . $this->data['clientid']
-            . ':'
-            . ($this->data['timestamp'] ?? '0');
+            .$this->data['clientid']
+            .':'
+            .($this->data['timestamp'] ?? '0');
     }
 
     /* ============ 核心逻辑 ============ */
@@ -76,21 +82,21 @@ class EdgeDataQueue implements ShouldQueue, ShouldBeUnique
 
         EdgeStream::query()->updateOrCreate(
             [
-                'client_id'   => $this->data['clientid'],
+                'client_id' => $this->data['clientid'],
                 'received_ms' => $receivedMs,
-                'topic'       => $this->data['topic'],
+                'topic' => $this->data['topic'],
             ],
             [
-                'payload'     => $this->data['payload'],
+                'payload' => $this->data['payload'],
                 'received_at' => $this->msToCarbon($receivedMs),
             ]
         );
 
         Log::debug('[EdgeDataQueue] persisted', [
             'client_id' => $this->data['clientid'],
-            'topic'     => $this->data['topic'],
-            'ms'        => $receivedMs,
-            'job_id'    => $this->job?->getJobId(),
+            'topic' => $this->data['topic'],
+            'ms' => $receivedMs,
+            'job_id' => $this->job?->getJobId(),
         ]);
     }
 
@@ -105,10 +111,10 @@ class EdgeDataQueue implements ShouldQueue, ShouldBeUnique
     {
         Log::error('[EdgeDataQueue] job failed permanently', [
             'client_id' => $this->data['clientid'] ?? null,
-            'topic'     => $this->data['topic'] ?? null,
-            'payload'   => $this->data['payload'] ?? null,
-            'error'     => $exception?->getMessage(),
-            'trace'     => $exception?->getTraceAsString(),
+            'topic' => $this->data['topic'] ?? null,
+            'payload' => $this->data['payload'] ?? null,
+            'error' => $exception?->getMessage(),
+            'trace' => $exception?->getTraceAsString(),
         ]);
     }
 

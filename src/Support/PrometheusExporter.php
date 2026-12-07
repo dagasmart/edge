@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace DagaSmart\Edge\Support;
 
-use Throwable;
+use Swow\Coroutine;
 
 /**
  * Prometheus 指标收集与 HTTP 暴露（stream_socket 版 · Windows 兼容）
@@ -16,6 +16,7 @@ use Throwable;
 class PrometheusExporter
 {
     private const string INF_BUCKET = '+Inf';
+
     private const int MAX_HEADER_SIZE = 65536;
 
     /** @var array<string, mixed> */
@@ -88,6 +89,7 @@ class PrometheusExporter
     {
         if (isset($this->metrics[$name]) && $this->metrics[$name]['type'] === 'counter') {
             $this->metrics[$name]['value'] += $value;
+
             return;
         }
         self::warnUnknownMetric($name, 'counter');
@@ -97,6 +99,7 @@ class PrometheusExporter
     {
         if (isset($this->metrics[$name]) && $this->metrics[$name]['type'] === 'gauge') {
             $this->metrics[$name]['value'] = $value;
+
             return;
         }
         self::warnUnknownMetric($name, 'gauge');
@@ -138,7 +141,7 @@ class PrometheusExporter
         string $host = '0.0.0.0',
         ?callable $metricsProvider = null
     ) {
-        $provider = $metricsProvider ?? fn(): array => $this->getMetrics();
+        $provider = $metricsProvider ?? fn (): array => $this->getMetrics();
 
         $this->server = @stream_socket_server(
             "tcp://{$host}:{$port}",
@@ -158,7 +161,7 @@ class PrometheusExporter
         $this->running = true;
 
         // ✅ 单协程处理 accept + read + respond
-        \Swow\Coroutine::run(function () use ($provider): void {
+        Coroutine::run(function () use ($provider): void {
             $timeout = 1; // stream_select 超时秒数
 
             while ($this->running && $this->server && is_resource($this->server)) {
@@ -192,11 +195,12 @@ class PrometheusExporter
                 $headersDone = false;
 
                 $readAttempts = 0;
-                while (!$headersDone && strlen($buffer) < self::MAX_HEADER_SIZE && $readAttempts < 100) {
+                while (! $headersDone && strlen($buffer) < self::MAX_HEADER_SIZE && $readAttempts < 100) {
                     $chunk = @fread($conn, 8192);
                     if ($chunk === '' || $chunk === false) {
                         usleep(10000); // 10ms 等数据
                         $readAttempts++;
+
                         continue;
                     }
                     $buffer .= $chunk;
@@ -207,7 +211,7 @@ class PrometheusExporter
                 }
 
                 // ✅ 构造响应
-                if (!$headersDone || $buffer === '') {
+                if (! $headersDone || $buffer === '') {
                     $resp = "HTTP/1.1 400 Bad Request\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
                 } else {
                     $path = $this->parsePath($buffer);
@@ -221,17 +225,17 @@ class PrometheusExporter
                         ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
 
                         $resp = "HTTP/1.1 200 OK\r\n"
-                            . "Content-Type: application/json; charset=utf-8\r\n"
-                            . "Content-Length: " . strlen($body) . "\r\n"
-                            . "Connection: close\r\n\r\n"
-                            . $body;
+                            ."Content-Type: application/json; charset=utf-8\r\n"
+                            .'Content-Length: '.strlen($body)."\r\n"
+                            ."Connection: close\r\n\r\n"
+                            .$body;
                     } else {
                         $body = self::buildMetrics($metrics, $this->histograms);
                         $resp = "HTTP/1.1 200 OK\r\n"
-                            . "Content-Type: text/plain; version=0.0.4; charset=utf-8\r\n"
-                            . "Content-Length: " . strlen($body) . "\r\n"
-                            . "Connection: close\r\n\r\n"
-                            . $body;
+                            ."Content-Type: text/plain; version=0.0.4; charset=utf-8\r\n"
+                            .'Content-Length: '.strlen($body)."\r\n"
+                            ."Connection: close\r\n\r\n"
+                            .$body;
                     }
                 }
 
@@ -276,6 +280,7 @@ class PrometheusExporter
         if (preg_match('#^\w+\s+(/[^?\s]*)#', $line, $matches)) {
             return $matches[1];
         }
+
         return '/';
     }
 
@@ -302,10 +307,19 @@ class PrometheusExporter
             uksort($buckets, function ($a, $b): int {
                 $aInf = self::isInfBucket($a);
                 $bInf = self::isInfBucket($b);
-                if ($aInf && $bInf) return 0;
-                if ($aInf) return 1;
-                if ($bInf) return -1;
-                if (!is_numeric($a) || !is_numeric($b)) return 0;
+                if ($aInf && $bInf) {
+                    return 0;
+                }
+                if ($aInf) {
+                    return 1;
+                }
+                if ($bInf) {
+                    return -1;
+                }
+                if (! is_numeric($a) || ! is_numeric($b)) {
+                    return 0;
+                }
+
                 return (float) $a <=> (float) $b;
             });
 
@@ -362,6 +376,7 @@ class PrometheusExporter
         if ($key === INF || $key === self::INF_BUCKET) {
             return true;
         }
+
         return is_string($key) && in_array(strtolower($key), ['inf', '+inf'], true);
     }
 
@@ -375,6 +390,13 @@ class PrometheusExporter
         error_log(sprintf('[PrometheusExporter] 忽略未注册指标 %s（期望 %s）', $name, $expected));
     }
 
-    public function getMetrics(): array { return $this->metrics; }
-    public function getHistograms(): array { return $this->histograms; }
+    public function getMetrics(): array
+    {
+        return $this->metrics;
+    }
+
+    public function getHistograms(): array
+    {
+        return $this->histograms;
+    }
 }

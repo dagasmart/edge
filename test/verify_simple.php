@@ -1,5 +1,6 @@
 #!/usr/bin/env php
 <?php
+
 declare(strict_types=1);
 
 /**
@@ -10,19 +11,18 @@ declare(strict_types=1);
  *
  * 用法：php extensions/edge/test/verify_simple.php [base_url] [--timeout <sec>]
  */
-
 error_reporting(E_ALL);
 ini_set('display_errors', '1');
 
 // ---------- 参数解析 ----------
 $options = [
     'base-url' => 'http://127.0.0.1:9503/admin-api/extension/edge',
-    'timeout'  => 3.0,
+    'timeout' => 3.0,
 ];
 
 for ($i = 1; $i < $argc; $i++) {
     if ($argv[$i] === '--timeout') {
-        $options['timeout'] = (float)($argv[++$i] ?? 3.0);
+        $options['timeout'] = (float) ($argv[++$i] ?? 3.0);
     } elseif (strpos($argv[$i], '--') !== 0) {
         $options['base-url'] = $argv[$i];
     }
@@ -115,6 +115,7 @@ function loadSecretsFromRedis(float $timeout): array
     }
 
     $redis->close();
+
     return $devices;
 }
 
@@ -141,6 +142,7 @@ function waitForPort(string $host, int $port, float $maxWait): void
             if ($attempt > 0) {
                 echo "  ✅ 端口 {$host}:{$port} 就绪（等待了 ".round(microtime(true) - $start, 1)."s）\n\n";
             }
+
             return;
         }
         $attempt++;
@@ -160,7 +162,7 @@ function checkRedis(float $timeout): void
         $redis->close();
     } catch (Exception $e) {
         fwrite(STDERR, '❌ Redis 不可达: '.$e->getMessage().PHP_EOL);
-        fwrite(STDERR, "   确认 Redis 在 ".REDIS_HOST.":".REDIS_PORT." 运行且密码正确\n");
+        fwrite(STDERR, '   确认 Redis 在 '.REDIS_HOST.':'.REDIS_PORT." 运行且密码正确\n");
         exit(1);
     }
 }

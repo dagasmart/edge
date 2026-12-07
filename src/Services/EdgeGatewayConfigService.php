@@ -1,5 +1,7 @@
 <?php
+
 declare(strict_types=1);
+
 namespace DagaSmart\Edge\Services;
 
 use DagaSmart\Edge\Models\EdgeGatewayConfig;
@@ -15,7 +17,7 @@ class EdgeGatewayConfigService
     {
         $isUpdate = isset($data['id']) && $data['id'] > 0;
 
-        return admin_transaction(function () use ($data, $reason, $isUpdate) {
+        return admin_transaction(function () use ($data, $isUpdate) {
             if ($isUpdate) {
                 $config = EdgeGatewayConfig::lockForUpdate()->findOrFail($data['id']);
                 $config->fill($data);
@@ -80,8 +82,6 @@ class EdgeGatewayConfigService
     /**
      * 解析配置：gateway 专属 > 全局 > 空。
      * 供 bootstrap loader 或业务侧使用。
-     * @param int|null $gatewayId
-     * @return array
      */
     public function resolve(?int $gatewayId = null): array
     {
@@ -99,10 +99,10 @@ class EdgeGatewayConfigService
                 }
             }
             // 非 NULL gateway_id（专属）覆盖 NULL（全局）
-            if (!isset($merged[$key]) || $row->gateway_id !== null) {
-                $merged[$key] = (object)[
-                    'value'      => $row->value, // 访问器已自动解密
-                    'type'       => $row->type,
+            if (! isset($merged[$key]) || $row->gateway_id !== null) {
+                $merged[$key] = (object) [
+                    'value' => $row->value, // 访问器已自动解密
+                    'type' => $row->type,
                     'gateway_id' => $row->gateway_id,
                 ];
             }
@@ -120,14 +120,14 @@ class EdgeGatewayConfigService
             ->when($gatewayId !== null, function ($q) use ($gatewayId) {
                 $q->where(function ($sq) use ($gatewayId) {
                     $sq->where('gateway_id', $gatewayId)
-                       ->orWhereNull('gateway_id');
+                        ->orWhereNull('gateway_id');
                 });
             })
             ->where('is_active', true)
             ->orderByRaw('gateway_id IS NULL ASC')
             ->first();
 
-        if (!$config) {
+        if (! $config) {
             return $default;
         }
 
@@ -137,7 +137,7 @@ class EdgeGatewayConfigService
             case 'int':
                 return (int) $value;
             case 'bool':
-                return in_array(strtolower((string)$value), ['true', '1', 'on', 'yes'], true);
+                return in_array(strtolower((string) $value), ['true', '1', 'on', 'yes'], true);
             default:
                 return (string) $value;
         }
