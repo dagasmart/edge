@@ -1,7 +1,5 @@
 <?php
-
 declare(strict_types=1);
-
 namespace DagaSmart\Edge\Services;
 
 use Illuminate\Support\Facades\Redis;
@@ -17,7 +15,6 @@ use RuntimeException;
 final class EdgeAuthSignerService
 {
     private const string ALGO = 'sha256';
-
     private const int NONCE_BYTES = 8;
 
     /**
@@ -29,7 +26,7 @@ final class EdgeAuthSignerService
             throw new RuntimeException('clientId 和 secret 不能为空');
         }
 
-        $ts = $timestamp ?? time();
+        $ts    = $timestamp ?? time();
         $nonce = bin2hex(random_bytes(self::NONCE_BYTES));
         $payload = "{$clientId}|{$ts}|{$nonce}";
 
@@ -38,17 +35,17 @@ final class EdgeAuthSignerService
             throw new RuntimeException('HMAC 签名失败');
         }
 
-        $sign = base64_encode($rawSign);
+        $sign     = base64_encode($rawSign);
         $password = "{$sign}|{$ts}|{$nonce}";
 
         return [
             'client_id' => $clientId,
-            'username' => $clientId,
-            'password' => $password,
-            'payload' => $payload,
-            'sign' => $sign,
+            'username'  => $clientId,
+            'password'  => $password,
+            'payload'   => $payload,
+            'sign'      => $sign,
             'timestamp' => $ts,
-            'nonce' => $nonce,
+            'nonce'     => $nonce,
         ];
     }
 
@@ -64,18 +61,18 @@ final class EdgeAuthSignerService
 
         [$b64Sign, $timestamp, $nonce] = $parts;
 
-        if (! ctype_digit($timestamp)) {
+        if (!ctype_digit($timestamp)) {
             return false;
         }
 
         // 时间漂移校验
-        if (abs((int) $timestamp - time()) > $timeDrift) {
+        if (abs((int)$timestamp - time()) > $timeDrift) {
             return false;
         }
 
         $payload = "{$clientId}|{$timestamp}|{$nonce}";
-        $expect = hash_hmac(self::ALGO, $payload, $secret, true);
-        $actual = base64_decode($b64Sign, true);
+        $expect  = hash_hmac(self::ALGO, $payload, $secret, true);
+        $actual  = base64_decode($b64Sign, true);
 
         if ($actual === false) {
             return false;
@@ -87,7 +84,7 @@ final class EdgeAuthSignerService
     /**
      * 从 Redis 读取密钥并签名（一行调用）
      */
-    public static function signFromRedis(string $clientId, ?string $redisKey = null): array
+    public static function signFromRedis(string $clientId, string $redisKey = null): array
     {
         $key = $redisKey ?? "device:secret:{$clientId}";
 

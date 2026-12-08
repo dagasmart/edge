@@ -29,14 +29,14 @@ class EdgeConfigReloadCommand extends Command
                 $pid = (int) trim((string) file_get_contents($pidFile));
                 if ($pid <= 0) {
                     $this->warn('pid 文件内容无效，跳过 reload。');
-                } elseif (! posix_kill($pid, 0)) {
+                } elseif (!posix_kill($pid, 0)) {
                     $this->warn("PID {$pid} 已退出，清理过期 pid 文件。");
                     @unlink($pidFile);
                 } else {
                     $this->reloadByPid($pid);
                 }
             } else {
-                $this->warn('未指定 --pid 且未找到 '.$pidFile.'，仅刷新配置缓存，未发信号。');
+                $this->warn('未指定 --pid 且未找到 ' . $pidFile . '，仅刷新配置缓存，未发信号。');
             }
         } else {
             $this->warn('Windows 环境不支持 posix 信号，配置将在下次启动时生效。');

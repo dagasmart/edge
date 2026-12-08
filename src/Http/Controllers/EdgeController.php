@@ -1,7 +1,5 @@
 <?php
-
 declare(strict_types=1);
-
 namespace DagaSmart\Edge\Http\Controllers;
 
 use DagaSmart\Edge\Services\EdgeService;
@@ -140,4 +138,7 @@ class EdgeController extends AdminController
             'secret' => $result['secret'],
         ]);
     }
+
+
+
 }

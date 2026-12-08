@@ -1,7 +1,5 @@
 <?php
-
 declare(strict_types=1);
-
 namespace DagaSmart\Edge\Observers;
 
 use DagaSmart\Edge\Models\EdgeGatewayConfig;
@@ -16,7 +14,7 @@ class EdgeGatewayConfigObserver
      */
     public function updating(EdgeGatewayConfig $config): void
     {
-        if (! $config->isDirty('value') && ! $config->isDirty('is_active')) {
+        if (!$config->isDirty('value') && !$config->isDirty('is_active')) {
             return;
         }
 
@@ -26,7 +24,7 @@ class EdgeGatewayConfigObserver
             ? $config->getAttribute('value')
             : $config->getOriginal('value');
 
-        $action = $config->isDirty('is_active') && ! $config->isDirty('value')
+        $action = $config->isDirty('is_active') && !$config->isDirty('value')
             ? 'toggle'
             : 'update';
 

@@ -1,7 +1,5 @@
 <?php
-
 declare(strict_types=1);
-
 namespace DagaSmart\Edge\Support;
 
 /**
@@ -35,25 +33,25 @@ class HmacValidator
 
         // ---------- 2. 签名解码 ----------
         $sign = self::base64urlDecode($b64Sign);
-        if ($sign === false || ! ctype_digit($timestamp)) {
+        if ($sign === false || !ctype_digit($timestamp)) {
             return ['valid' => false, 'reason' => 'decode fail or bad timestamp'];
         }
 
         // ---------- 3. 时间窗 ----------
         if (abs((int) $timestamp - time()) > $timeDrift) {
-            return ['valid' => false, 'reason' => 'time drift='.((int) $timestamp - time()).'s'];
+            return ['valid' => false, 'reason' => 'time drift=' . ((int)$timestamp - time()) . 's'];
         }
 
         // ---------- 4. Secret + L1 缓存 ----------
-        $cacheKey = 'secret:'.$clientId.':'.$username;
+        $cacheKey = 'secret:' . $clientId . ':' . $username;
         $secret = $cacheGet($cacheKey);
 
         if ($secret === null) {
-            $secret = $secretResolver('device:secret:'.$clientId.':'.$username);
+            $secret = $secretResolver('device:secret:' . $clientId . ':' . $username);
 
             // fallback: old prefix
-            if (! is_string($secret) || $secret === '') {
-                $secret = $secretResolver('device:secret:old:'.$clientId.':'.$username);
+            if (!is_string($secret) || $secret === '') {
+                $secret = $secretResolver('device:secret:old:' . $clientId . ':' . $username);
             }
 
             if (is_string($secret) && $secret !== '') {
@@ -65,22 +63,22 @@ class HmacValidator
             return ['valid' => false, 'reason' => 'null-cache hit'];
         }
 
-        if (! is_string($secret) || $secret === '') {
+        if (!is_string($secret) || $secret === '') {
             return ['valid' => false, 'reason' => 'empty secret'];
         }
 
         // ---------- 5. HMAC 比对 ----------
-        $payload = $clientId.'|'.$username.'|'.$timestamp.'|'.$nonce;
-        $expect = hash_hmac('sha256', $payload, $secret, true);
+        $payload = $clientId . '|' . $username . '|' . $timestamp . '|' . $nonce;
+        $expect  = hash_hmac('sha256', $payload, $secret, true);
 
-        if (! hash_equals($expect, $sign)) {
+        if (!hash_equals($expect, $sign)) {
             return ['valid' => false, 'reason' => 'signature mismatch'];
         }
 
         // ---------- 6. 全部通过，返回结构化结果 ----------
         return [
-            'valid' => true,
-            'nonce' => $nonce,
+            'valid'     => true,
+            'nonce'     => $nonce,
             'timestamp' => (int) $timestamp,
         ];
     }
@@ -92,7 +90,6 @@ class HmacValidator
         if ($pad > 0) {
             $b64 .= str_repeat('=', 4 - $pad);
         }
-
         return base64_decode($b64, true);
     }
 
@@ -108,9 +105,8 @@ class HmacValidator
         int $timestamp,
         string $nonce
     ): string {
-        $payload = $clientId.'|'.$username.'|'.$timestamp.'|'.$nonce;
+        $payload = $clientId . '|' . $username . '|' . $timestamp . '|' . $nonce;
         $raw = hash_hmac('sha256', $payload, $secret, true);
-
         return self::base64urlEncode($raw);
     }
 }

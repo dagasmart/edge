@@ -1,7 +1,5 @@
 <?php
-
 declare(strict_types=1);
-
 namespace DagaSmart\Edge\Traits;
 
 use Illuminate\Support\Facades\Crypt;
@@ -20,7 +18,7 @@ trait EncryptSensitiveConfigTrait
     {
         // 写入数据库前自动加密（仅首次，避免重复加密）
         static::saving(function ($model) {
-            if (! in_array($model->key, static::$encryptedKeys, true)) {
+            if (!in_array($model->key, static::$encryptedKeys, true)) {
                 return;
             }
 
@@ -28,7 +26,7 @@ trait EncryptSensitiveConfigTrait
                 return;
             }
 
-            if (! static::isEncrypted($model->value)) {
+            if (!static::isEncrypted($model->value)) {
                 $model->value = Crypt::encryptString($model->value);
             }
         });
@@ -40,7 +38,7 @@ trait EncryptSensitiveConfigTrait
      */
     public function getValueAttribute($value): ?string
     {
-        if (! in_array($this->key, static::$encryptedKeys, true)) {
+        if (!in_array($this->key, static::$encryptedKeys, true)) {
             return $value;
         }
 
@@ -48,7 +46,7 @@ trait EncryptSensitiveConfigTrait
             return $value;
         }
 
-        if (! static::isEncrypted($value)) {
+        if (!static::isEncrypted($value)) {
             return $value;
         }
 
@@ -66,7 +64,7 @@ trait EncryptSensitiveConfigTrait
      */
     protected static function isEncrypted($value): bool
     {
-        if (! is_string($value)) {
+        if (!is_string($value)) {
             return false;
         }
 
@@ -79,7 +77,7 @@ trait EncryptSensitiveConfigTrait
      */
     public function getMaskedValueAttribute(): string
     {
-        if (! in_array($this->key, static::$encryptedKeys, true)) {
+        if (!in_array($this->key, static::$encryptedKeys, true)) {
             return $this->value ?? '';
         }
 

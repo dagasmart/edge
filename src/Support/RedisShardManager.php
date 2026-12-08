@@ -106,7 +106,7 @@ class RedisShardManager
                         $authOk = $redis->auth($password);
                         if (! $authOk) {
                             fwrite(STDERR, sprintf(
-                                '[EdgeAuth] Redis AUTH FAILED (%s:%d, password length=%d)'.PHP_EOL,
+                                '[EdgeAuth] Redis AUTH FAILED (%s:%d, password length=%d)' . PHP_EOL,
                                 $host, $port, strlen($password)
                             ));
 
@@ -117,7 +117,7 @@ class RedisShardManager
                         $selectOk = $redis->select($actualDb);
                         if (! $selectOk) {
                             fwrite(STDERR, sprintf(
-                                '[EdgeAuth] Redis SELECT DB %d FAILED'.PHP_EOL,
+                                '[EdgeAuth] Redis SELECT DB %d FAILED' . PHP_EOL,
                                 $actualDb
                             ));
 
@@ -128,14 +128,14 @@ class RedisShardManager
                     $ok++;
                 } catch (\Throwable $e) {
                     fwrite(STDERR, sprintf(
-                        '[EdgeAuth] Redis probe %d failed: %s'.PHP_EOL,
+                        '[EdgeAuth] Redis probe %d failed: %s' . PHP_EOL,
                         $i, $e->getMessage()
                     ));
                 }
             }
 
             fwrite(STDOUT, sprintf(
-                '[EdgeAuth] Redis single-mode probed: %d/%d (%s:%d/%d)'.PHP_EOL,
+                '[EdgeAuth] Redis single-mode probed: %d/%d (%s:%d/%d)' . PHP_EOL,
                 $ok, $probeSize, $host, $port, $actualDb
             ));
 
@@ -155,7 +155,7 @@ class RedisShardManager
                         $failures = self::$fillFailures[0] ?? 0;
                         if ($failures >= $maxFailures) {
                             fwrite(STDERR, sprintf(
-                                '[EdgeAuth] single-mode background fill STOPPED (consecutive failures=%d)'.PHP_EOL,
+                                '[EdgeAuth] single-mode background fill STOPPED (consecutive failures=%d)' . PHP_EOL,
                                 $failures
                             ));
                             break;
@@ -179,7 +179,7 @@ class RedisShardManager
                         } catch (\Throwable $e) {
                             self::$fillFailures[0] = $failures + 1;
                             fwrite(STDERR, sprintf(
-                                '[EdgeAuth] single-mode background fill failed: %s (consecutive=%d)'.PHP_EOL,
+                                '[EdgeAuth] single-mode background fill failed: %s (consecutive=%d)' . PHP_EOL,
                                 $e->getMessage(), $failures + 1
                             ));
                         }
@@ -187,7 +187,7 @@ class RedisShardManager
                     }
 
                     fwrite(STDOUT, sprintf(
-                        '[EdgeAuth] Redis single-mode background filled: %d/%d'.PHP_EOL,
+                        '[EdgeAuth] Redis single-mode background filled: %d/%d' . PHP_EOL,
                         $filled, $remaining
                     ));
                 });
@@ -197,7 +197,7 @@ class RedisShardManager
             self::$ready = true;
 
             if ($ok === 0) {
-                fwrite(STDERR, '[EdgeAuth] Redis single-mode: ALL PROBES FAILED, pool is empty!'.PHP_EOL);
+                fwrite(STDERR, '[EdgeAuth] Redis single-mode: ALL PROBES FAILED, pool is empty!' . PHP_EOL);
             }
 
             return;
@@ -227,14 +227,14 @@ class RedisShardManager
                     $ok++;
                 } catch (\Throwable $e) {
                     fwrite(STDERR, sprintf(
-                        '[EdgeAuth] shard=%d probe %d failed: %s'.PHP_EOL,
+                        '[EdgeAuth] shard=%d probe %d failed: %s' . PHP_EOL,
                         $index, $i, $e->getMessage()
                     ));
                 }
             }
 
             fwrite(STDOUT, sprintf(
-                '[EdgeAuth] Redis shard=%d probed=%d/%d (%s:%d/%d)'.PHP_EOL,
+                '[EdgeAuth] Redis shard=%d probed=%d/%d (%s:%d/%d)' . PHP_EOL,
                 $index, $ok, $probeSize, $cfg['host'], $cfg['port'], $cfg['db']
             ));
 
@@ -252,7 +252,7 @@ class RedisShardManager
                         $failures = self::$fillFailures[$shardIndex] ?? 0;
                         if ($failures >= $maxFailures) {
                             fwrite(STDERR, sprintf(
-                                '[EdgeAuth] shard=%d background fill STOPPED (consecutive failures=%d)'.PHP_EOL,
+                                '[EdgeAuth] shard=%d background fill STOPPED (consecutive failures=%d)' . PHP_EOL,
                                 $shardIndex, $failures
                             ));
                             break;
@@ -273,7 +273,7 @@ class RedisShardManager
                         } catch (\Throwable $e) {
                             self::$fillFailures[$shardIndex] = $failures + 1;
                             fwrite(STDERR, sprintf(
-                                '[EdgeAuth] shard=%d background fill failed: %s (consecutive=%d)'.PHP_EOL,
+                                '[EdgeAuth] shard=%d background fill failed: %s (consecutive=%d)' . PHP_EOL,
                                 $shardIndex, $e->getMessage(), $failures + 1
                             ));
                         }
@@ -281,7 +281,7 @@ class RedisShardManager
                     }
 
                     fwrite(STDOUT, sprintf(
-                        '[EdgeAuth] Redis shard=%d background filled: %d/%d'.PHP_EOL,
+                        '[EdgeAuth] Redis shard=%d background filled: %d/%d' . PHP_EOL,
                         $shardIndex, $filled, $remaining
                     ));
                 });
@@ -292,7 +292,7 @@ class RedisShardManager
 
         self::$ready = true;
         fwrite(STDOUT, sprintf(
-            '[EdgeAuth] Redis sharded mode: %d shards'.PHP_EOL,
+            '[EdgeAuth] Redis sharded mode: %d shards' . PHP_EOL,
             count($shards)
         ));
     }
@@ -321,7 +321,7 @@ class RedisShardManager
 
             // host:port[:[password]][@db]
             if (! preg_match('/^([^:]+):(\d+)(?::([^@]*))?(?:@(\d+))?$/', $part, $m)) {
-                fwrite(STDERR, sprintf('[EdgeAuth] invalid shard config: %s'.PHP_EOL, $part));
+                fwrite(STDERR, sprintf('[EdgeAuth] invalid shard config: %s' . PHP_EOL, $part));
 
                 continue;
             }
@@ -387,7 +387,7 @@ class RedisShardManager
 
         // ★ stream:device:data:{N} → 按编号路由到对应分片
         if (preg_match('#^stream:device:data:(\d+)$#', $key, $m)) {
-            return 'stream-shard-'.$m[1];
+            return 'stream-shard-' . $m[1];
         }
 
         // device:secret:{clientId}:{username}
@@ -478,7 +478,7 @@ class RedisShardManager
                 return;
             } catch (\Throwable $e) {
                 fwrite(STDERR, sprintf(
-                    '[EdgeAuth] shard=%d replace failed: %s'.PHP_EOL,
+                    '[EdgeAuth] shard=%d replace failed: %s' . PHP_EOL,
                     $index, $e->getMessage()
                 ));
             }
@@ -550,7 +550,7 @@ class RedisShardManager
                 return;
             } catch (\Throwable $e) {
                 fwrite(STDERR, sprintf(
-                    '[EdgeAuth] shard=%d replace failed: %s'.PHP_EOL,
+                    '[EdgeAuth] shard=%d replace failed: %s' . PHP_EOL,
                     $index, $e->getMessage()
                 ));
             }

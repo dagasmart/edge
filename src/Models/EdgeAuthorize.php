@@ -1,12 +1,10 @@
 <?php
-
 declare(strict_types=1);
 
 namespace DagaSmart\Edge\Models;
 
 use Carbon\Carbon;
 use DagaSmart\Edge\Services\EdgeAuthorizeService;
-use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
 
 /**
@@ -18,16 +16,16 @@ use Illuminate\Support\Facades\Log;
  *  - secret 密钥的自动生成与时间戳维护
  *  - 模型事件驱动 Redis 密钥同步
  *
- * @property int $id
- * @property string $username 账号
- * @property string $password 密码（bcrypt hash 存储）
- * @property string $client_id 终端 SN
- * @property bool $active 是否启用
- * @property bool $is_super 是否超管
- * @property string $service 网关类型（nano / mqtt / emqx）
- * @property string $secret 签名密钥
+ * @property int         $id
+ * @property string      $username        账号
+ * @property string      $password        密码（bcrypt hash 存储）
+ * @property string      $client_id       终端 SN
+ * @property bool        $active          是否启用
+ * @property bool        $is_super        是否超管
+ * @property string      $service         网关类型（nano / mqtt / emqx）
+ * @property string      $secret          签名密钥
  * @property Carbon|null $secret_change_at 密钥变更时间
- * @property string|null $remark 备注
+ * @property string|null $remark          备注
  */
 class EdgeAuthorize extends Model
 {
@@ -46,11 +44,11 @@ class EdgeAuthorize extends Model
     ];
 
     protected $casts = [
-        'active' => 'boolean',
-        'is_super' => 'boolean',
+        'active'           => 'boolean',
+        'is_super'         => 'boolean',
         'secret_change_at' => 'datetime',
-        'created_at' => 'datetime',
-        'updated_at' => 'datetime',
+        'created_at'       => 'datetime',
+        'updated_at'       => 'datetime',
     ];
 
     // ==================== Mutator ====================
@@ -66,18 +64,16 @@ class EdgeAuthorize extends Model
     {
         if ($value === null || $value === '') {
             $this->attributes['password'] = $value;
-
             return;
         }
 
         // 已经是 hash，不再加密（防止二次 hash 导致校验失败）
         if (preg_match('/^\$(2y|2a|argon2i|argon2id)\$/', $value)) {
             $this->attributes['password'] = $value;
-
             return;
         }
 
-        $this->attributes['password'] = Hash::make($value);
+        $this->attributes['password'] = \Illuminate\Support\Facades\Hash::make($value);
     }
 
     /**
@@ -134,7 +130,7 @@ class EdgeAuthorize extends Model
                 app(EdgeAuthorizeService::class)->syncRedisOnSave($device);
             } catch (\Throwable $e) {
                 Log::channel('edge')->error('EdgeAuthorize boot: syncRedisOnSave failed', [
-                    'error' => $e->getMessage(),
+                    'error'  => $e->getMessage(),
                     'device' => $device->only(['id', 'client_id', 'username', 'service']),
                 ]);
             }
@@ -145,7 +141,7 @@ class EdgeAuthorize extends Model
                 app(EdgeAuthorizeService::class)->removeRedisOnDelete($device);
             } catch (\Throwable $e) {
                 Log::channel('edge')->error('EdgeAuthorize boot: removeRedisOnDelete failed', [
-                    'error' => $e->getMessage(),
+                    'error'  => $e->getMessage(),
                     'device' => $device->only(['id', 'client_id', 'username', 'service']),
                 ]);
             }

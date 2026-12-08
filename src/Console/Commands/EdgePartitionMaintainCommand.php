@@ -87,7 +87,7 @@ class EdgePartitionMaintainCommand extends Command
         $allOk = true;
 
         for ($i = 0; $i <= $precreate; $i++) {
-            $month = $now->modify('+'.$i.' month');
+            $month = $now->modify('+' . $i . ' month');
             $name = $this->partitionName($table, $month);
             $from = $month->format('Y-m-d');
             $to = $month->modify('+1 month')->format('Y-m-d');
@@ -139,7 +139,7 @@ class EdgePartitionMaintainCommand extends Command
         $this->info(sprintf('[PARTITION] 仅保留最近 %d 个月，清理更早分区 → %s', $retain, $table));
 
         $cutoff = new \DateTimeImmutable('first day of this month 00:00:00');
-        $cutoff = $cutoff->modify('-'.($retain - 1).' month');
+        $cutoff = $cutoff->modify('-' . ($retain - 1) . ' month');
 
         $toDrop = [];
         foreach ($this->listPartitionNames($table) as $p) {
@@ -183,9 +183,9 @@ class EdgePartitionMaintainCommand extends Command
         // 迁移里 idx_heartbeat_sn / idx_heartbeat_created_at 是普通索引，会被子表继承；
         // 主键 uk_heartbeat_stream_id 是约束，需在每个分区上显式存在。
         // 这里做一次幂等补齐，防止个别 PG 版本继承行为差异。
-        $constraint = $table.'_stream_id_unique';
-        $indexSn = 'idx_'.$partition.'_sn';
-        $indexCreated = 'idx_'.$partition.'_created_at';
+        $constraint = $table . '_stream_id_unique';
+        $indexSn = 'idx_' . $partition . '_sn';
+        $indexCreated = 'idx_' . $partition . '_created_at';
 
         $sqls = [
             // stream_id 唯一约束：幂等写入（ON CONFLICT）的前提
@@ -213,7 +213,7 @@ class EdgePartitionMaintainCommand extends Command
                 DB::statement($sql);
             } catch (Throwable $e) {
                 // 约束名冲突等幂等失败，记日志不中断
-                fwrite(STDERR, '[PARTITION-INDEX] '.$e->getMessage().PHP_EOL);
+                fwrite(STDERR, '[PARTITION-INDEX] ' . $e->getMessage() . PHP_EOL);
             }
         }
     }
@@ -223,32 +223,32 @@ class EdgePartitionMaintainCommand extends Command
     private function ensureParentTable(string $table): void
     {
         $exists = DB::selectOne(
-            'SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace '.
+            'SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace ' .
             'WHERE c.relname=:t AND n.nspname=:s AND c.relkind=:k',
             ['t' => $table, 's' => 'public', 'k' => 'p'],
         );
 
         if ($exists === null) {
-            throw new \RuntimeException('分区父表 '.$table.' 不存在，请先运行 migrate');
+            throw new \RuntimeException('分区父表 ' . $table . ' 不存在，请先运行 migrate');
         }
 
         $partitioned = DB::selectOne(
             'SELECT 1 FROM pg_partitioned_table WHERE partrelid = :rel::regclass',
-            ['rel' => 'public.'.$table],
+            ['rel' => 'public.' . $table],
         );
 
         if ($partitioned === null) {
-            throw new \RuntimeException('表 '.$table.' 不是分区表，无法维护分区');
+            throw new \RuntimeException('表 ' . $table . ' 不是分区表，无法维护分区');
         }
     }
 
     private function partitionExists(string $table, string $partition): bool
     {
         $row = DB::selectOne(
-            'SELECT 1 FROM pg_inherits i JOIN pg_class c ON c.oid=i.inhrelid '.
-            'JOIN pg_namespace n ON n.oid=c.relnamespace '.
+            'SELECT 1 FROM pg_inherits i JOIN pg_class c ON c.oid=i.inhrelid ' .
+            'JOIN pg_namespace n ON n.oid=c.relnamespace ' .
             'WHERE i.inhparent = :parent::regclass AND c.relname=:child AND n.nspname=:schema',
-            ['parent' => 'public.'.$table, 'child' => $partition, 'schema' => 'public'],
+            ['parent' => 'public.' . $table, 'child' => $partition, 'schema' => 'public'],
         );
 
         return $row !== null;
@@ -258,11 +258,11 @@ class EdgePartitionMaintainCommand extends Command
     private function listPartitionNames(string $table): array
     {
         $rows = DB::select(
-            'SELECT c.relname AS name FROM pg_inherits i JOIN pg_class c ON c.oid=i.inhrelid '.
-            'JOIN pg_namespace n ON n.oid=c.relnamespace '.
-            'WHERE i.inhparent = :parent::regclass AND n.nspname=:schema '.
+            'SELECT c.relname AS name FROM pg_inherits i JOIN pg_class c ON c.oid=i.inhrelid ' .
+            'JOIN pg_namespace n ON n.oid=c.relnamespace ' .
+            'WHERE i.inhparent = :parent::regclass AND n.nspname=:schema ' .
             'ORDER BY c.relname',
-            ['parent' => 'public.'.$table, 'schema' => 'public'],
+            ['parent' => 'public.' . $table, 'schema' => 'public'],
         );
 
         return array_map(static fn ($r) => $r->name, $rows);
@@ -270,7 +270,7 @@ class EdgePartitionMaintainCommand extends Command
 
     private function listPartitions(string $table): int
     {
-        $this->info('当前分区：'.$table);
+        $this->info('当前分区：' . $table);
         $names = $this->listPartitionNames($table);
 
         if ($names === []) {
@@ -280,11 +280,11 @@ class EdgePartitionMaintainCommand extends Command
         }
 
         foreach ($names as $name) {
-            $this->line('  · '.$name);
+            $this->line('  · ' . $name);
         }
 
         $this->line('');
-        $this->info('共 '.count($names).' 个分区');
+        $this->info('共 ' . count($names) . ' 个分区');
 
         return 0;
     }
@@ -293,18 +293,18 @@ class EdgePartitionMaintainCommand extends Command
 
     private function partitionName(string $table, \DateTimeImmutable $month): string
     {
-        return $table.'_p'.$month->format('Y_m');
+        return $table . '_p' . $month->format('Y_m');
     }
 
     private function monthFromName(string $table, string $partition): ?\DateTimeImmutable
     {
-        $prefix = $table.'_p';
-        if (! str_starts_with($partition, $prefix)) {
+        $prefix = $table . '_p';
+        if (!str_starts_with($partition, $prefix)) {
             return null;
         }
 
         $tail = substr($partition, strlen($prefix));
-        if (! preg_match('/^\d{4}_\d{2}$/', $tail)) {
+        if (!preg_match('/^\d{4}_\d{2}$/', $tail)) {
             return null;
         }
 
@@ -320,11 +320,11 @@ class EdgePartitionMaintainCommand extends Command
 
     private function ident(string $name): string
     {
-        return '"'.addslashes($name).'"';
+        return '"' . addslashes($name) . '"';
     }
 
     private function quote(string $value): string
     {
-        return "'".addslashes($value)."'";
+        return "'" . addslashes($value) . "'";
     }
 }

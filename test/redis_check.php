@@ -1,14 +1,13 @@
 <?php
-
 declare(strict_types=1);
 
-$redis = new Redis;
+$redis = new Redis();
 $redis->connect('127.0.0.1', 16379);
 $redis->auth('uApDVQD7');
 $redis->select(2);
 
 $keys = $redis->keys('device:secret:*');
-echo 'Found '.count($keys)." keys:\n";
+echo 'Found ' . count($keys) . " keys:\n";
 foreach ($keys as $k) {
     $v = $redis->get($k);
     echo "  {$k} => {$v}\n";
@@ -18,8 +17,8 @@ foreach ($keys as $k) {
 echo "\n--- Direct GET ---\n";
 $testKey = 'device:secret:device001:user001';
 $val = $redis->get($testKey);
-echo "GET {$testKey} => ".($val ?? 'NULL')."\n";
+echo "GET {$testKey} => " . ($val ?? 'NULL') . "\n";
 
 $testKey2 = 'device:secret:device001-user001';
 $val2 = $redis->get($testKey2);
-echo "GET {$testKey2} => ".($val2 ?? 'NULL')."\n";
+echo "GET {$testKey2} => " . ($val2 ?? 'NULL') . "\n";

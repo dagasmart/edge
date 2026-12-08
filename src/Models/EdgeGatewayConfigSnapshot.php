@@ -1,13 +1,12 @@
 <?php
-
 declare(strict_types=1);
-
 namespace DagaSmart\Edge\Models;
 
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class EdgeGatewayConfigSnapshot extends Model
 {
+
     protected $table = 'mcs_edge_gateway_config_snapshot';
 
     protected $fillable = [
@@ -26,9 +25,9 @@ class EdgeGatewayConfigSnapshot extends Model
     ];
 
     protected $casts = [
-        'config_id' => 'integer',
-        'operator_id' => 'integer',
-        'snapshot_at' => 'datetime',
+        'config_id'  => 'integer',
+        'operator_id'=> 'integer',
+        'snapshot_at'=> 'datetime',
     ];
 
     public $timestamps = false;
@@ -41,10 +40,10 @@ class EdgeGatewayConfigSnapshot extends Model
     public function getActionLabelAttribute(): string
     {
         $map = [
-            'create' => '新增',
-            'update' => '修改',
-            'delete' => '删除',
-            'toggle' => '启停',
+            'create'   => '新增',
+            'update'   => '修改',
+            'delete'   => '删除',
+            'toggle'   => '启停',
             'rollback' => '回滚',
         ];
 

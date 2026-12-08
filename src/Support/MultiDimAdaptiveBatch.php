@@ -53,7 +53,6 @@ class MultiDimAdaptiveBatch
         if ($backlog <= 0) {
             // 无积压，缓慢回落到最小值
             $this->current = max($this->min, (int) ($this->current * (1.0 - $this->alpha * 0.5)));
-
             return;
         }
 

@@ -224,7 +224,7 @@ class EdgeInsertRedisDimCommand extends Command
         DB::disableQueryLog();
 
         $this->startTime = microtime(true);
-        $this->info('[edge:insert-redis-dim] 启动（分片版），PID='.getmypid());
+        $this->info('[edge:insert-redis-dim] 启动（分片版），PID=' . getmypid());
 
         $this->shardCount = max(1, (int) $this->option('shard-count'));
 
@@ -242,7 +242,6 @@ class EdgeInsertRedisDimCommand extends Command
 
         $this->exporter->startMetricsServer($metricsPort, $metricsHost, function (): array {
             $this->collectWorkerMetrics();
-
             return $this->exporter->getMetrics();
         });
 
@@ -281,7 +280,7 @@ class EdgeInsertRedisDimCommand extends Command
                 $this->info('=====================================');
                 $this->info(sprintf('MQTT 订阅已启动 | %s', $this->nowString()));
                 $this->info(sprintf('分片数：%d | Stream 前缀：%s', $this->shardCount, self::STREAM_DATA_PREFIX));
-                $this->info('订阅主题：'.implode(', ', $topics));
+                $this->info('订阅主题：' . implode(', ', $topics));
                 $this->info(sprintf(
                     '普通：batch=%d interval=%dms channel=%d workers=%d',
                     $this->normalBatchSize,
@@ -342,7 +341,6 @@ class EdgeInsertRedisDimCommand extends Command
                         ));
                         $this->droppedCount++;
                         $this->exporter->inc('edge_redis_write_failed_total');
-
                         return;
                     }
 
@@ -386,7 +384,6 @@ class EdgeInsertRedisDimCommand extends Command
                         if ((mt_rand(1, 10000) / 10000.0) > $this->sampleRate) {
                             $this->droppedCount++;
                             $this->exporter->inc('edge_dropped_by_sampling_total');
-
                             return;
                         }
                     }
@@ -455,7 +452,6 @@ class EdgeInsertRedisDimCommand extends Command
                     $this->error(sprintf('[mqtt] 连续重连 %d 次失败，放弃连接，进程退出（PID=%d）', $maxReconnects, getmypid()));
                     $this->printStats();
                     $this->exporter->stop();
-
                     return 1;
                 }
 
@@ -481,7 +477,6 @@ class EdgeInsertRedisDimCommand extends Command
                     $this->error(sprintf('[mqtt] 连续重连 %d 次失败，放弃连接，进程退出（PID=%d）', $maxReconnects, getmypid()));
                     $this->printStats();
                     $this->exporter->stop();
-
                     return 1;
                 }
 
@@ -525,18 +520,17 @@ class EdgeInsertRedisDimCommand extends Command
         if ($device === 'unknown' || $device === '') {
             return 0;
         }
-
         return (crc32($device) & 0x7FFFFFFF) % $this->shardCount;
     }
 
     private function getDataStreamKey(int $shardNo): string
     {
-        return self::STREAM_DATA_PREFIX.$shardNo;
+        return self::STREAM_DATA_PREFIX . $shardNo;
     }
 
     private function getHighStreamKey(int $shardNo): string
     {
-        return self::STREAM_HIGH_PREFIX.$shardNo;
+        return self::STREAM_HIGH_PREFIX . $shardNo;
     }
 
     /* ==================== 心跳续期 ==================== */
@@ -553,11 +547,10 @@ class EdgeInsertRedisDimCommand extends Command
             } else {
                 $this->activeDevices[$sn] = $now;
             }
-
             return;
         }
 
-        $key = 'device:active:'.$sn;
+        $key = 'device:active:' . $sn;
         $ttl = $this->deviceActiveTtl;
 
         try {
@@ -576,7 +569,7 @@ class EdgeInsertRedisDimCommand extends Command
             $this->activeDevices[$sn] = $now;
 
         } catch (Throwable $e) {
-            fwrite(STDERR, '[renewDeviceActive] '.$e->getMessage().PHP_EOL);
+            fwrite(STDERR, '[renewDeviceActive] ' . $e->getMessage() . PHP_EOL);
         }
     }
 
@@ -833,7 +826,6 @@ class EdgeInsertRedisDimCommand extends Command
 
             if ($result['ok']) {
                 $this->info(sprintf('[mqtt-probe] %s 可达（%.2fms）', $result['target'], $result['elapsed_ms']));
-
                 return;
             }
 
@@ -853,7 +845,6 @@ class EdgeInsertRedisDimCommand extends Command
         $interval = $this->configInt('edge.mqtt.probe_interval_sec', 30);
         if ($interval <= 0) {
             $this->info('[mqtt-probe:periodic] 已禁用');
-
             return;
         }
 
@@ -882,7 +873,6 @@ class EdgeInsertRedisDimCommand extends Command
 
                     $consecutiveFailures = 0;
                     $this->exporter->set('edge_mqtt_probe_consecutive_failures', 0);
-
                     continue;
                 }
 
@@ -1029,7 +1019,7 @@ class EdgeInsertRedisDimCommand extends Command
 
         $opt = $this->option('device-active-ttl');
         $this->deviceActiveTtl = max(10, (int) (
-            $opt === null || $opt === '' ? config('edge.mqtt.device_active_ttl', 120) : $opt
+        $opt === null || $opt === '' ? config('edge.mqtt.device_active_ttl', 120) : $opt
         ));
 
         $this->heartbeatTopic = $this->option('heartbeat-topic') ?: 'heartbeat/response';
@@ -1074,7 +1064,6 @@ class EdgeInsertRedisDimCommand extends Command
         if (is_string($topics)) {
             $topics = array_filter(array_map('trim', explode(',', $topics)));
         }
-
         return array_values((array) $topics);
     }
 
@@ -1094,7 +1083,6 @@ class EdgeInsertRedisDimCommand extends Command
         if (is_string($topics)) {
             $topics = array_filter(array_map('trim', explode(',', $topics)));
         }
-
         return array_values((array) $topics);
     }
 
@@ -1113,7 +1101,6 @@ class EdgeInsertRedisDimCommand extends Command
             $this->droppedCount++;
             $this->exporter->inc('edge_dead_letter_total');
             $this->pushDeadLetter([$item], 'normal_channel_full');
-
             return;
         }
 
@@ -1125,17 +1112,15 @@ class EdgeInsertRedisDimCommand extends Command
     {
         $aliveHigh = $this->countAliveWorkers($this->highWorkerCoroutines);
         if ($aliveHigh < 1) {
-            $this->warn('[ROUTE] 高优 Worker 全部退出，降级普通通道 device='.$device);
+            $this->warn('[ROUTE] 高优 Worker 全部退出，降级普通通道 device=' . $device);
             $this->routeToNormalChannel($item, $device);
-
             return;
         }
 
         if ($this->highChannel->isFull()) {
-            $this->warn('[CHANNEL] 高优队列已满，降级写死信 device='.$device);
+            $this->warn('[CHANNEL] 高优队列已满，降级写死信 device=' . $device);
             $this->exporter->inc('edge_dead_letter_total');
             $this->pushDeadLetter([$item], 'high_channel_full');
-
             return;
         }
 
@@ -1148,7 +1133,6 @@ class EdgeInsertRedisDimCommand extends Command
                 $device,
             ));
             $this->routeToNormalChannel($item, $device);
-
             return;
         }
 
@@ -1315,7 +1299,7 @@ class EdgeInsertRedisDimCommand extends Command
             $flushIntervalSec = max(0.02, $this->normalFlushIntervalMs / 1000);
 
             // ★ FIX: 锁死上限 50ms，不管 batch/interval 配多大，消息最多 50ms 必写
-            $timeout = $this->stopping ? 0 : min(50_000, max(1_000, (int) (
+            $timeout = $this->stopping ? 0 : min(50_000, max(1_000, (int)(
                 ($flushIntervalSec - (microtime(true) - $lastFlush)) * 1_000_000
             )));
 
@@ -1329,7 +1313,6 @@ class EdgeInsertRedisDimCommand extends Command
                     $batch = [];
                     $lastFlush = microtime(true);
                 }
-
                 continue;
             }
 
@@ -1388,7 +1371,7 @@ class EdgeInsertRedisDimCommand extends Command
         $this->activeHighWorkers++;
 
         while (true) {
-            if ($this->stopping && ! $this->highChannel->isAvailable()) {
+            if ($this->stopping && !$this->highChannel->isAvailable()) {
                 break;
             }
 
@@ -1396,7 +1379,7 @@ class EdgeInsertRedisDimCommand extends Command
             $capacity = max(1, $this->highBatchSize);
             $flushIntervalSec = max(0.02, $this->highFlushIntervalMs / 1000);
 
-            $timeout = $this->stopping ? 0 : min(50_000, max(1_000, (int) (
+            $timeout = $this->stopping ? 0 : min(50_000, max(1_000, (int)(
                 ($flushIntervalSec - (microtime(true) - $lastFlush)) * 1_000_000
             )));
 
@@ -1413,7 +1396,6 @@ class EdgeInsertRedisDimCommand extends Command
                 if ($this->output->isVerbose()) {
                     $this->line(sprintf('[WORKER:high] #%d pop timeout', $workerId));
                 }
-
                 continue;
             }
 
@@ -1491,7 +1473,6 @@ class EdgeInsertRedisDimCommand extends Command
                     $batch = [];
                     $lastFlush = microtime(true);
                 }
-
                 continue;
             }
 
@@ -1534,7 +1515,6 @@ class EdgeInsertRedisDimCommand extends Command
                 // ignore
             }
         }
-
         return $alive;
     }
 
@@ -1561,7 +1541,6 @@ class EdgeInsertRedisDimCommand extends Command
                 $conn = RedisShardManager::popByShard($shardNo);
                 if ($conn === null) {
                     $this->error(sprintf('[FLUSH] 无法获取分片 %d 的 Redis 连接', $shardNo));
-
                     continue;
                 }
 

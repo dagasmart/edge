@@ -1,7 +1,5 @@
 <?php
-
 declare(strict_types=1);
-
 namespace DagaSmart\Edge\Http\Controllers;
 
 use DagaSmart\BizAdmin\Renderers\Form;
@@ -200,6 +198,7 @@ class EdgeGatewayController extends AdminController
             ]),
         ])->static();
     }
+
 
     /**
      * 边缘网关 客户端认证

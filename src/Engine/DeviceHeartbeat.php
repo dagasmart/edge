@@ -26,9 +26,9 @@ class DeviceHeartbeat
             foreach ($rows as $row) {
                 try {
                     DB::insert($sql, [
-                        'device_sn' => $row['sn'],
-                        'topic' => $row['topic'],
-                        'payload' => $row['payload'], // 已是 JSON 字符串
+                        'device_sn'          => $row['sn'],
+                        'topic'       => $row['topic'],
+                        'payload'     => $row['payload'], // 已是 JSON 字符串
                         'received_at' => $row['received_at'],
                     ]);
                     $count++;

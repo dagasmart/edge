@@ -210,13 +210,13 @@ while ($running) {
                             $peerAddr = $conn->getPeerAddress();
                             $peerPort = $conn->getPeerPort();
                             $peerAddr = preg_replace('/^::ffff:/', '', $peerAddr);
-                            $remoteAddr = $peerAddr.':'.$peerPort;
+                            $remoteAddr = $peerAddr . ':' . $peerPort;
                         } catch (Throwable) {
                         }
                         if ($remoteAddr !== '') {
-                            fwrite(STDERR, '[recv] '.$msg.' from '.$remoteAddr.PHP_EOL);
+                            fwrite(STDERR, '[recv] ' . $msg . ' from ' . $remoteAddr . PHP_EOL);
                         } else {
-                            fwrite(STDERR, '[recv] '.$msg.PHP_EOL);
+                            fwrite(STDERR, '[recv] ' . $msg . PHP_EOL);
                         }
                     }
                     break;
@@ -255,11 +255,11 @@ while ($running) {
                     } else {
                         // 未就绪：所有请求直接 deny，NanoMQ 不会重试
                         respondJson($conn, [
-                            'result' => 'deny',
-                            'is_superuser' => false,
-                            'code' => 1,
-                            'message' => 'service_warming_up',
-                            'data' => [
+                            'result'        => 'deny',
+                            'is_superuser'  => false,
+                            'code'          => 1,
+                            'message'       => 'service_warming_up',
+                            'data'          => [
                                 'result' => 'deny',
                                 'reason' => 'service_warming_up',
                             ],
@@ -269,7 +269,6 @@ while ($running) {
                         if (! $conn->shouldKeepAlive()) {
                             break;
                         }
-
                         continue;
                     }
                 }

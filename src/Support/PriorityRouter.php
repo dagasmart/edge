@@ -83,7 +83,6 @@ class PriorityRouter
                         continue 2;
                     }
                     $regex .= '(?:$|\/.*)';
-
                     continue;
                 }
 

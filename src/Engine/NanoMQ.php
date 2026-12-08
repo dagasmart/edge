@@ -65,7 +65,7 @@ class NanoMQ
         try {
             MQTT::publish($topic, $message);
         } catch (Throwable $e) {
-            fwrite(STDERR, '[MQTT] publish 异常：'.$this->formatException($e).PHP_EOL);
+            fwrite(STDERR, '[MQTT] publish 异常：' . $this->formatException($e) . PHP_EOL);
         }
 
         return $this;
@@ -105,7 +105,7 @@ class NanoMQ
                             try {
                                 call_user_func($callback, $topic, $message);
                             } catch (Throwable $e) {
-                                fwrite(STDERR, '[MQTT] 回调异常：'.$this->formatException($e).PHP_EOL);
+                                fwrite(STDERR, '[MQTT] 回调异常：' . $this->formatException($e) . PHP_EOL);
                             }
                         }, 0);
                     }
@@ -134,7 +134,7 @@ class NanoMQ
                         break;
                     }
 
-                    fwrite(STDERR, '[MQTT] 建连/订阅失败：'.$this->formatException($e).PHP_EOL);
+                    fwrite(STDERR, '[MQTT] 建连/订阅失败：' . $this->formatException($e) . PHP_EOL);
 
                     $this->clearConnection();
                     $this->backoffAfterDisconnect($connectedAt, $retryDelay, $maxRetryDelay, 'exception');
@@ -144,7 +144,7 @@ class NanoMQ
                         break;
                     }
 
-                    fwrite(STDERR, '[MQTT] 建连/订阅未知异常：'.$this->formatException($e).PHP_EOL);
+                    fwrite(STDERR, '[MQTT] 建连/订阅未知异常：' . $this->formatException($e) . PHP_EOL);
 
                     $this->clearConnection();
                     $this->backoffAfterDisconnect($connectedAt, $retryDelay, $maxRetryDelay, 'exception');
@@ -194,8 +194,8 @@ class NanoMQ
             ?? '(未配置)';
 
         fwrite(STDERR, sprintf(
-            '[MQTT] 配置 | 探针 tcp://%s:%d | facade %s:%d | client_id=%s | protocol=%s'
-            ." | clean_session=%s | tls=%s\n",
+            "[MQTT] 配置 | 探针 tcp://%s:%d | facade %s:%d | client_id=%s | protocol=%s"
+            . " | clean_session=%s | tls=%s\n",
             $probeHost,
             $probePort,
             $host,
@@ -208,9 +208,9 @@ class NanoMQ
 
         if ($host !== $probeHost || $port !== $probePort) {
             fwrite(STDERR,
-                '[MQTT] 警告：探针地址与 facade 连接地址不一致！'
-                .'TCP 预检只做三次握手，不能证明 MQTT 握手可用。'
-                ."请核对 config/mqtt-client.php 与 config/edge.php。\n",
+                "[MQTT] 警告：探针地址与 facade 连接地址不一致！"
+                . "TCP 预检只做三次握手，不能证明 MQTT 握手可用。"
+                . "请核对 config/mqtt-client.php 与 config/edge.php。\n",
             );
         }
 
@@ -240,7 +240,6 @@ class NanoMQ
         if ($sock !== false) {
             fclose($sock);
             $this->lastPrecheckFail = 0;
-
             return true;
         }
 
@@ -292,7 +291,6 @@ class NanoMQ
                     "[MQTT] 连接假死（%.0fs 无消息），主动重建...\n",
                     microtime(true) - $this->lastActivityAt,
                 ));
-
                 return 'idle';
             }
 
@@ -300,7 +298,6 @@ class NanoMQ
                 $quickReturns++;
                 if ($quickReturns >= 10) {
                     fwrite(STDERR, "[MQTT] loop 连续快速返回，客户端状态异常，主动重建...\n");
-
                     return 'loop-unstable';
                 }
             } else {

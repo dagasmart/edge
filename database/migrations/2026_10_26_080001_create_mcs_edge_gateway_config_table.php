@@ -1,5 +1,4 @@
 <?php
-
 /**
  * 边缘网关配置表（含网关差异化支持）
  *
@@ -8,7 +7,6 @@
 
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
-use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
@@ -87,22 +85,22 @@ return new class extends Migration
     protected function defaults(): array
     {
         return [
-            'AUTH_PORT' => ['network',     '9503',  'int',    '监听端口'],
-            'BACKLOG' => ['network',     '4096',  'int',    '连接积压队列长度'],
-            'REDIS_HOST' => ['redis',       '127.0.0.1', 'string', 'Redis 主机'],
-            'REDIS_PORT' => ['redis',       '16379', 'int',    'Redis 端口'],
-            'REDIS_PASSWORD' => ['redis',       'uApDVQD7', 'string', 'Redis 密码（加密存储）'],
-            'REDIS_DB' => ['redis',       '2',     'int',    'Redis 库号'],
-            'REDIS_POOL_SIZE' => ['redis',       '512',   'int',    'Redis 连接池大小'],
-            'MAX_CONCURRENCY' => ['concurrency', '20000', 'int',    '全局最大并发'],
-            'MAX_CONCURRENCY_PER_DEVICE' => ['concurrency', '5',     'int',    '单设备最大并发'],
-            'CACHE_TTL' => ['cache',      '300',   'int',    '缓存 TTL（秒）'],
-            'LOCAL_CACHE_TTL' => ['cache',      '60',    'int',    '本地缓存 TTL（秒）'],
-            'RATE_MAX' => ['ratelimit',  '20',    'int',    '限流窗口内最大请求数'],
-            'RATE_TTL' => ['ratelimit',  '60',    'int',    '限流窗口大小（秒）'],
-            'TIME_DRIFT' => ['security',   '300',   'int',    '签名时间漂移容差（秒）'],
-            'AUTH_HTTP_PREFIX' => ['route',      '/admin-api/extension/edge', 'string', '认证路由前缀'],
-            'DEBUG' => ['debug',      'false', 'bool',   '调试模式开关'],
+            'AUTH_PORT'                 => ['network',     '9503',  'int',    '监听端口'],
+            'BACKLOG'                   => ['network',     '4096',  'int',    '连接积压队列长度'],
+            'REDIS_HOST'                => ['redis',       '127.0.0.1', 'string', 'Redis 主机'],
+            'REDIS_PORT'                => ['redis',       '16379', 'int',    'Redis 端口'],
+            'REDIS_PASSWORD'            => ['redis',       'uApDVQD7', 'string', 'Redis 密码（加密存储）'],
+            'REDIS_DB'                  => ['redis',       '2',     'int',    'Redis 库号'],
+            'REDIS_POOL_SIZE'           => ['redis',       '512',   'int',    'Redis 连接池大小'],
+            'MAX_CONCURRENCY'           => ['concurrency', '20000', 'int',    '全局最大并发'],
+            'MAX_CONCURRENCY_PER_DEVICE'=> ['concurrency', '5',     'int',    '单设备最大并发'],
+            'CACHE_TTL'                 => ['cache',      '300',   'int',    '缓存 TTL（秒）'],
+            'LOCAL_CACHE_TTL'           => ['cache',      '60',    'int',    '本地缓存 TTL（秒）'],
+            'RATE_MAX'                  => ['ratelimit',  '20',    'int',    '限流窗口内最大请求数'],
+            'RATE_TTL'                  => ['ratelimit',  '60',    'int',    '限流窗口大小（秒）'],
+            'TIME_DRIFT'                => ['security',   '300',   'int',    '签名时间漂移容差（秒）'],
+            'AUTH_HTTP_PREFIX'          => ['route',      '/admin-api/extension/edge', 'string', '认证路由前缀'],
+            'DEBUG'                     => ['debug',      'false', 'bool',   '调试模式开关'],
         ];
     }
 
@@ -122,27 +120,27 @@ return new class extends Migration
             $storeValue = $value;
             if ($key === 'REDIS_PASSWORD' && $storeValue !== '') {
                 try {
-                    if (class_exists(Crypt::class)
+                    if (class_exists(\Illuminate\Support\Facades\Crypt::class)
                         && ! str_starts_with($storeValue, 'eyJ')
                     ) {
-                        $storeValue = Crypt::encryptString($storeValue);
+                        $storeValue = \Illuminate\Support\Facades\Crypt::encryptString($storeValue);
                     }
-                } catch (Throwable $e) {
+                } catch (\Throwable $e) {
                     fwrite(STDERR, "[migration] encrypt failed for {$key}: {$e->getMessage()}\n");
                 }
             }
 
             DB::connection($this->connection)->table($this->name)->insert([
-                'gateway_id' => null,
-                'group' => $group,
-                'key' => $key,
-                'value' => $storeValue,
-                'type' => $type,
+                'gateway_id'  => null,
+                'group'       => $group,
+                'key'         => $key,
+                'value'       => $storeValue,
+                'type'        => $type,
                 'description' => $description,
-                'is_system' => true,
-                'is_active' => true,
-                'created_at' => now(),
-                'updated_at' => now(),
+                'is_system'   => true,
+                'is_active'   => true,
+                'created_at'  => now(),
+                'updated_at'  => now(),
             ]);
         }
     }

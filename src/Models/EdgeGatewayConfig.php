@@ -1,7 +1,5 @@
 <?php
-
 declare(strict_types=1);
-
 namespace DagaSmart\Edge\Models;
 
 use DagaSmart\Edge\Traits\EncryptSensitiveConfigTrait;
@@ -41,16 +39,14 @@ class EdgeGatewayConfig extends Model
 
     protected $casts = [
         'gateway_id' => 'integer',
-        'is_system' => 'boolean',
-        'is_active' => 'boolean',
+        'is_system'  => 'boolean',
+        'is_active'  => 'boolean',
     ];
 
     // ---------- 类型白名单（与迁移 seedDefaults() 对齐） ----------
-    public const string TYPE_INT = 'int';
-
+    public const string TYPE_INT    = 'int';
     public const string TYPE_STRING = 'string';
-
-    public const string TYPE_BOOL = 'bool';
+    public const string TYPE_BOOL   = 'bool';
 
     public static function allowedTypes(): array
     {
@@ -105,7 +101,6 @@ class EdgeGatewayConfig extends Model
         if ($gatewayId === null) {
             return $query->whereNull('gateway_id');
         }
-
         return $query->where(function ($q) use ($gatewayId) {
             $q->where(['gateway_id' => $gatewayId])
                 ->orWhereNull('gateway_id');
@@ -131,18 +126,18 @@ class EdgeGatewayConfig extends Model
         $data = $this->getAttributes();
 
         $validator = Validator::make($data, [
-            'gateway_id' => ['nullable', 'integer', 'exists:mcs_edge_gateway,id'],
-            'group' => ['required', 'string', 'max:32', 'in:'.implode(',', self::allowedGroups())],
-            'key' => ['required', 'string', 'max:64', 'regex:/^[A-Z][A-Z0-9_]*$/'],
-            'value' => ['required', 'string', 'max:500'],
-            'type' => ['required', 'string', 'in:'.implode(',', self::allowedTypes())],
+            'gateway_id'  => ['nullable', 'integer', 'exists:mcs_edge_gateway,id'],
+            'group'       => ['required', 'string', 'max:32', 'in:' . implode(',', self::allowedGroups())],
+            'key'         => ['required', 'string', 'max:64', 'regex:/^[A-Z][A-Z0-9_]*$/'],
+            'value'       => ['required', 'string', 'max:500'],
+            'type'        => ['required', 'string', 'in:' . implode(',', self::allowedTypes())],
             'description' => ['nullable', 'string', 'max:255'],
-            'is_system' => ['boolean'],
-            'is_active' => ['boolean'],
+            'is_system'   => ['boolean'],
+            'is_active'   => ['boolean'],
         ], [
             'key.regex' => '配置键必须以大写字母开头，仅包含大写字母、数字和下划线（如 MAX_CONCURRENCY）。',
-            'group.in' => '分组必须是以下之一：'.implode(', ', self::allowedGroups()),
-            'type.in' => '类型必须是以下之一：'.implode(', ', self::allowedTypes()),
+            'group.in'  => '分组必须是以下之一：' . implode(', ', self::allowedGroups()),
+            'type.in'   => '类型必须是以下之一：' . implode(', ', self::allowedTypes()),
         ]);
 
         if ($validator->fails()) {
@@ -159,7 +154,7 @@ class EdgeGatewayConfig extends Model
 
         if ($duplicate) {
             throw ValidationException::withMessages([
-                'key' => "配置键 [{$this->key}] 在该网关下已存在（gateway_id=".($this->gateway_id ?? 'NULL').'）。',
+                'key' => "配置键 [{$this->key}] 在该网关下已存在（gateway_id=" . ($this->gateway_id ?? 'NULL') . "）。",
             ]);
         }
 
@@ -189,10 +184,10 @@ class EdgeGatewayConfig extends Model
         }
 
         $valid = match ($this->type) {
-            self::TYPE_INT => is_numeric($value) && (string) (int) $value === (string) $value,
-            self::TYPE_BOOL => in_array(strtolower($value), ['true', 'false', '0', '1', 'on', 'off', 'yes', 'no'], true),
+            self::TYPE_INT    => is_numeric($value) && (string)(int)$value === (string)$value,
+            self::TYPE_BOOL   => in_array(strtolower($value), ['true', 'false', '0', '1', 'on', 'off', 'yes', 'no'], true),
             self::TYPE_STRING => is_string($value) && mb_strlen($value) <= 500,
-            default => false,
+            default           => false,
         };
 
         if (! $valid) {
@@ -212,9 +207,9 @@ class EdgeGatewayConfig extends Model
         $value = $this->value; // 访问器自动解密
 
         return match ($this->type) {
-            self::TYPE_INT => (int) $value,
-            self::TYPE_BOOL => in_array(strtolower($value), ['true', '1', 'on', 'yes'], true),
-            default => (string) $value,
+            self::TYPE_INT    => (int) $value,
+            self::TYPE_BOOL   => in_array(strtolower($value), ['true', '1', 'on', 'yes'], true),
+            default           => (string) $value,
         };
     }
 
@@ -234,7 +229,6 @@ class EdgeGatewayConfig extends Model
         if (in_array($this->key, self::$encryptedKeys, true)) {
             return '••••••••';
         }
-
         return $this->value ?? '';
     }
 }
