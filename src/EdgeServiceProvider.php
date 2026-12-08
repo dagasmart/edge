@@ -135,7 +135,7 @@ class EdgeServiceProvider extends ServiceProvider
                 continue;
             }
 
-            if ((new ReflectionClass($class))->isAbstract()) {
+            if (new ReflectionClass($class)->isAbstract()) {
                 continue;
             }
 
