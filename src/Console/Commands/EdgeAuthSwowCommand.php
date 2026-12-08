@@ -38,6 +38,7 @@ class EdgeAuthSwowCommand extends Command
             $oldPid = (int) file_get_contents($lockFile);
             if ($oldPid > 0 && posix_kill($oldPid, 0)) {
                 $this->error("edge:auth-swow already running (master pid={$oldPid}), refuse to start.");
+
                 return self::FAILURE;
             }
             // 旧 PID 文件指向的进程已死，清理

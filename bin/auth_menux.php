@@ -12,7 +12,7 @@ use Swow\Psr7\Server\ServerConnection;
 
 function getDeviceSecret(string $clientId, string $username): ?string
 {
-    $key = 'device:secret:' . $clientId . ':' . $username;
+    $key = 'device:secret:'.$clientId.':'.$username;
     $val = redisGet($key);
 
     return ($val !== null && $val !== '') ? $val : null;
@@ -31,7 +31,7 @@ function authenticateDevice(string $clientId, string $username, string $password
 
     if (password_needs_rehash($hash, PASSWORD_BCRYPT)) {
         $newHash = password_hash($password, PASSWORD_BCRYPT);
-        $key = 'device:secret:' . $clientId . ':' . $username;
+        $key = 'device:secret:'.$clientId.':'.$username;
         redisSetex($key, 0, $newHash);
     }
 
@@ -44,7 +44,7 @@ function authenticateDevice(string $clientId, string $username, string $password
 
 function acquireUserOnline(string $username, string $clientId, int $ttl = 300): bool
 {
-    $key = 'auth:online:' . $username;
+    $key = 'auth:online:'.$username;
 
     $script = <<<'LUA'
 local cur = redis.call('GET', KEYS[1])
@@ -65,16 +65,18 @@ LUA;
                 return (bool) $conn->eval($script, [$key, $clientId, $ttl], 1);
             }
         );
+
         return $ret;
     } catch (Throwable $e) {
-        fwrite(STDERR, '[acquireUserOnline] ' . $e->getMessage() . PHP_EOL);
+        fwrite(STDERR, '[acquireUserOnline] '.$e->getMessage().PHP_EOL);
+
         return false;
     }
 }
 
 function releaseUserOnline(string $username, string $clientId): void
 {
-    $key = 'auth:online:' . $username;
+    $key = 'auth:online:'.$username;
 
     $script = <<<'LUA'
 if redis.call('GET', KEYS[1]) == ARGV[1] then
@@ -90,7 +92,7 @@ LUA;
             }
         );
     } catch (Throwable $e) {
-        fwrite(STDERR, '[releaseUserOnline] ' . $e->getMessage() . PHP_EOL);
+        fwrite(STDERR, '[releaseUserOnline] '.$e->getMessage().PHP_EOL);
     }
 }
 
@@ -168,13 +170,13 @@ function handleAuth(ServerConnection $conn, ServerRequest $req): void
         respondJson($conn, [
             'result' => 'deny',
             'reason' => 'device_overloaded',
-            'detail' => 'max ' . MAX_CONCURRENCY_PER_DEVICE . ' concurrent requests per device',
+            'detail' => 'max '.MAX_CONCURRENCY_PER_DEVICE.' concurrent requests per device',
         ], 429);
 
         return;
     }
 
-    $rateKey = 'rate:' . $clientId;
+    $rateKey = 'rate:'.$clientId;
     if (rateLimited($rateKey)) {
         deviceConcurrencyRelease($deviceToken);
         concurrencyRelease();
@@ -232,7 +234,7 @@ function handleAuth(ServerConnection $conn, ServerRequest $req): void
         resetRate($rateKey);
         try {
             withRedis(static function (Redis $conn) use ($clientId): void {
-                $conn->del('fail:' . $clientId, 'block:' . $clientId);
+                $conn->del('fail:'.$clientId, 'block:'.$clientId);
             });
         } catch (Throwable) {
         }
@@ -257,7 +259,7 @@ function handleAuth(ServerConnection $conn, ServerRequest $req): void
                 releaseUserOnline($authedUsername, $authedClientId);
             }
         } catch (Throwable $e) {
-            fwrite(STDERR, '[release-online] ' . $e->getMessage() . PHP_EOL);
+            fwrite(STDERR, '[release-online] '.$e->getMessage().PHP_EOL);
         } finally {
             EdgeAuthContext::clear();
         }

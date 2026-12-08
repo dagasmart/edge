@@ -1,5 +1,7 @@
 <?php
+
 declare(strict_types=1);
+
 namespace DagaSmart\Edge\Models;
 
 /**
@@ -25,6 +27,4 @@ class EdgeGateway extends Model
     ];
 
     public $timestamps = true;
-
-
 }

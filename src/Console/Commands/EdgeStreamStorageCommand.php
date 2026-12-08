@@ -11,6 +11,7 @@ use DagaSmart\Edge\Support\RedisShardManager;
 use Illuminate\Console\Command;
 use Swow\Channel;
 use Swow\Coroutine;
+use Swow\Signal;
 use Throwable;
 
 /**
@@ -158,14 +159,14 @@ class EdgeStreamStorageCommand extends Command
             }
         } elseif ($shardOpt !== null && $shardOpt !== '') {
             $this->shardNo = (int) $shardOpt;
-            $this->stream = self::STREAM_PREFIX . $this->shardNo;
+            $this->stream = self::STREAM_PREFIX.$this->shardNo;
         } else {
             $this->shardNo = 0;
-            $this->stream = self::STREAM_PREFIX . '0';
+            $this->stream = self::STREAM_PREFIX.'0';
         }
 
         $this->groupName = $this->option('group') ?: 'edge_storage';
-        $this->consumerName = $this->option('consumer') ?: ('auto_' . getmypid());
+        $this->consumerName = $this->option('consumer') ?: ('auto_'.getmypid());
         $this->count = max(1, (int) $this->option('count') ?: 50);
         $this->blockMs = max(100, (int) $this->option('block') ?: 2000);
         $this->batchSize = max(1, (int) $this->option('batch') ?: 50);
@@ -173,7 +174,7 @@ class EdgeStreamStorageCommand extends Command
         $this->maxPayload = max(1024, (int) $this->option('max-payload') ?: 65536);
 
         // Buffer Key 按分片隔离
-        $this->bufferKey = self::BUFFER_KEY_PREFIX . $this->shardNo;
+        $this->bufferKey = self::BUFFER_KEY_PREFIX.$this->shardNo;
 
         // 检测 Swow
         $hasSwow = extension_loaded('swow');
@@ -187,11 +188,11 @@ class EdgeStreamStorageCommand extends Command
     private function registerSignalHandlers(): void
     {
         // Swow Signal
-        if ($this->swowMode && class_exists(\Swow\Signal::class)) {
-            foreach ([\Swow\Signal::INT, \Swow\Signal::TERM] as $sig) {
+        if ($this->swowMode && class_exists(Signal::class)) {
+            foreach ([Signal::INT, Signal::TERM] as $sig) {
                 Coroutine::run(function () use ($sig): void {
                     try {
-                        \Swow\Signal::wait($sig);
+                        Signal::wait($sig);
                     } catch (Throwable) {
                         return;
                     }
@@ -229,6 +230,7 @@ class EdgeStreamStorageCommand extends Command
         $redis = RedisShardManager::popByShard($this->shardNo);
         if ($redis === null) {
             $this->warn('[EdgeStream] cannot get redis connection for ensureConsumerGroup');
+
             return;
         }
 
@@ -274,7 +276,7 @@ class EdgeStreamStorageCommand extends Command
             try {
                 $pending = $redis->xPending($this->stream, $this->groupName, '-', '+', self::PEL_BATCH);
             } catch (Throwable $e) {
-                $this->error('[RECOVER] xPending failed: ' . $e->getMessage());
+                $this->error('[RECOVER] xPending failed: '.$e->getMessage());
                 RedisShardManager::pushByShard($this->shardNo, $redis);
                 break;
             }
@@ -309,6 +311,7 @@ class EdgeStreamStorageCommand extends Command
                 if ($skipIds === []) {
                     break;
                 }
+
                 continue;
             }
 
@@ -326,7 +329,7 @@ class EdgeStreamStorageCommand extends Command
                     ['RETRYCOUNT' => 0, 'FORCE' => true]
                 );
             } catch (Throwable $e) {
-                $this->error('[RECOVER] XCLAIM failed: ' . $e->getMessage());
+                $this->error('[RECOVER] XCLAIM failed: '.$e->getMessage());
                 RedisShardManager::pushByShard($this->shardNo, $redis);
                 break;
             }
@@ -344,6 +347,7 @@ class EdgeStreamStorageCommand extends Command
                 $item = $this->parseStreamEntry($id, $data);
                 if ($item === null) {
                     $invalidIds[] = (string) $id;
+
                     continue;
                 }
                 $buffer[] = $item;
@@ -365,7 +369,7 @@ class EdgeStreamStorageCommand extends Command
                     $totalDeleted += count($ids);
                     $this->written += count($buffer);
                 } catch (Throwable $e) {
-                    $this->error('[RECOVER] upsertBatch failed: ' . $e->getMessage());
+                    $this->error('[RECOVER] upsertBatch failed: '.$e->getMessage());
                     $this->writeDeadLetterBatch($buffer, $e);
                     $ids = array_map(fn ($r) => (string) $r['stream_id'], $buffer);
                     $this->xDelBatch($ids);
@@ -399,13 +403,15 @@ class EdgeStreamStorageCommand extends Command
             try {
                 $pending = $redis->xPending($this->stream, $this->groupName, '-', '+', self::PEL_BATCH);
             } catch (Throwable $e) {
-                $this->error('[PEL] xPending failed: ' . $e->getMessage());
+                $this->error('[PEL] xPending failed: '.$e->getMessage());
                 RedisShardManager::pushByShard($this->shardNo, $redis);
+
                 return;
             }
 
             if (empty($pending)) {
                 RedisShardManager::pushByShard($this->shardNo, $redis);
+
                 return;
             }
 
@@ -457,7 +463,7 @@ class EdgeStreamStorageCommand extends Command
 
             RedisShardManager::pushByShard($this->shardNo, $redis);
         } catch (Throwable $e) {
-            $this->error('[PEL] ' . $e->getMessage());
+            $this->error('[PEL] '.$e->getMessage());
         }
     }
 
@@ -491,6 +497,7 @@ class EdgeStreamStorageCommand extends Command
             $redis = RedisShardManager::popByShard($this->shardNo);
             if ($redis === null) {
                 usleep(100000);
+
                 continue;
             }
 
@@ -505,6 +512,7 @@ class EdgeStreamStorageCommand extends Command
 
                 if (empty($messages) || ! isset($messages[$this->stream])) {
                     $this->periodicFlush();
+
                     continue;
                 }
 
@@ -516,6 +524,7 @@ class EdgeStreamStorageCommand extends Command
                     $item = $this->parseStreamEntry($id, $fields);
                     if ($item === null) {
                         $this->xDelBatch([(string) $id]);
+
                         continue;
                     }
 
@@ -524,6 +533,7 @@ class EdgeStreamStorageCommand extends Command
                         EdgeStreamFail::insert([/* ... 死信 ... */]);
                         $this->xDelBatch([(string) $id]);
                         $this->dead++;
+
                         continue;
                     }
 
@@ -533,14 +543,14 @@ class EdgeStreamStorageCommand extends Command
                     try {
                         $redis->lPush($this->bufferKey, json_encode($item, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
                     } catch (Throwable $e) {
-                        $this->error('[READER] lPush failed: ' . $e->getMessage());
+                        $this->error('[READER] lPush failed: '.$e->getMessage());
                     }
                 }
 
                 $this->periodicFlush();
             } catch (Throwable $e) {
                 if (! $this->stopping) {
-                    $this->error('[READER] error: ' . $e->getMessage());
+                    $this->error('[READER] error: '.$e->getMessage());
                 }
             } finally {
                 RedisShardManager::pushByShard($this->shardNo, $redis);
@@ -563,12 +573,12 @@ class EdgeStreamStorageCommand extends Command
 
         while (! $this->stopping) {
             try {
-                $raw = withRedisForKey($this->getRedisKeyForShard(), fn (\Redis $conn) =>
-                $conn->bRPop([$this->bufferKey], max(1, (int) ($this->blockMs / 1000)))
+                $raw = withRedisForKey($this->getRedisKeyForShard(), fn (\Redis $conn) => $conn->bRPop([$this->bufferKey], max(1, (int) ($this->blockMs / 1000)))
                 );
             } catch (Throwable $e) {
-                $this->warn('[WRITER] bRPop error: ' . $e->getMessage());
+                $this->warn('[WRITER] bRPop error: '.$e->getMessage());
                 usleep(500000);
+
                 continue;
             }
 
@@ -579,6 +589,7 @@ class EdgeStreamStorageCommand extends Command
                     $batch = [];
                     $lastFlush = microtime(true);
                 }
+
                 continue;
             }
 
@@ -617,6 +628,7 @@ class EdgeStreamStorageCommand extends Command
             $redis = RedisShardManager::popByShard($this->shardNo);
             if ($redis === null) {
                 usleep(100000);
+
                 continue;
             }
 
@@ -634,6 +646,7 @@ class EdgeStreamStorageCommand extends Command
                         $item = $this->parseStreamEntry($id, $fields);
                         if ($item === null) {
                             $this->xDelBatch([(string) $id]);
+
                             continue;
                         }
                         $buffer[] = $item;
@@ -652,7 +665,7 @@ class EdgeStreamStorageCommand extends Command
                 }
             } catch (Throwable $e) {
                 if (! $this->stopping) {
-                    $this->error('[Sync] error: ' . $e->getMessage());
+                    $this->error('[Sync] error: '.$e->getMessage());
                 }
             } finally {
                 RedisShardManager::pushByShard($this->shardNo, $redis);
@@ -668,6 +681,7 @@ class EdgeStreamStorageCommand extends Command
         }
 
         $this->printStats();
+
         return self::SUCCESS;
     }
 
@@ -691,6 +705,7 @@ class EdgeStreamStorageCommand extends Command
                     $this->writeDeadLetter($row, implode('; ', $errors));
                     $invalidIds[] = (string) $row['stream_id'];
                     $this->dead++;
+
                     continue;
                 }
                 $validBatch[] = $row;
@@ -702,6 +717,7 @@ class EdgeStreamStorageCommand extends Command
 
             if (empty($validBatch)) {
                 $batch = [];
+
                 return;
             }
 
@@ -729,7 +745,7 @@ class EdgeStreamStorageCommand extends Command
 
             $this->line(sprintf('[FLUSH] batch=%d written=%d XDEL=%d', count($validBatch), $written, count($validIds)));
         } catch (Throwable $e) {
-            $this->error('[FLUSH] failed: ' . $e->getMessage());
+            $this->error('[FLUSH] failed: '.$e->getMessage());
             // 临时性错误 → 死信 + XDEL（避免阻塞）
             $this->writeDeadLetterBatch($batch, $e);
             $this->xDelBatch($ids);
@@ -760,7 +776,7 @@ class EdgeStreamStorageCommand extends Command
                     self::BACKFILL_BLOCK_MS
                 );
             } catch (Throwable $e) {
-                $this->error('[BACKFILL] xRead failed: ' . $e->getMessage());
+                $this->error('[BACKFILL] xRead failed: '.$e->getMessage());
                 RedisShardManager::pushByShard($this->shardNo, $redis);
                 break;
             }
@@ -771,6 +787,7 @@ class EdgeStreamStorageCommand extends Command
                 if ($emptyCount >= 3) {
                     break;
                 }
+
                 continue;
             }
 
@@ -809,6 +826,7 @@ class EdgeStreamStorageCommand extends Command
 
         $this->line('[BACKFILL] 完成');
         $this->printStats();
+
         return self::SUCCESS;
     }
 
@@ -838,6 +856,7 @@ class EdgeStreamStorageCommand extends Command
         }
 
         $this->info(sprintf('[RETRY-DEAD] 完成 retried=%d succeeded=%d failed=%d', $total['retried'], $total['succeeded'], $total['failed']));
+
         return self::SUCCESS;
     }
 
@@ -895,7 +914,7 @@ class EdgeStreamStorageCommand extends Command
                 'is_resolved' => false,
             ]);
         } catch (Throwable $e) {
-            $this->error('[DEAD] writeDeadLetter failed: ' . $e->getMessage());
+            $this->error('[DEAD] writeDeadLetter failed: '.$e->getMessage());
         }
     }
 
@@ -927,7 +946,7 @@ class EdgeStreamStorageCommand extends Command
                 }
             }
         } catch (Throwable $e) {
-            $this->error('[DEAD] moveToDeadLetter failed: ' . $e->getMessage());
+            $this->error('[DEAD] moveToDeadLetter failed: '.$e->getMessage());
         } finally {
             RedisShardManager::pushByShard($this->shardNo, $redis);
         }
@@ -948,7 +967,7 @@ class EdgeStreamStorageCommand extends Command
         try {
             $redis->xDel($this->stream, $ids);
         } catch (Throwable $e) {
-            $this->error('[XDEL] failed: ' . $e->getMessage());
+            $this->error('[XDEL] failed: '.$e->getMessage());
         } finally {
             RedisShardManager::pushByShard($this->shardNo, $redis);
         }
@@ -974,8 +993,7 @@ class EdgeStreamStorageCommand extends Command
 
         while (! $this->stopping) {
             try {
-                $raw = withRedisForKey($this->getRedisKeyForShard(), fn (\Redis $conn) =>
-                $conn->bRPop([$this->bufferKey], 1)
+                $raw = withRedisForKey($this->getRedisKeyForShard(), fn (\Redis $conn) => $conn->bRPop([$this->bufferKey], 1)
                 );
             } catch (Throwable) {
                 break;
@@ -1003,7 +1021,7 @@ class EdgeStreamStorageCommand extends Command
 
     private function getRedisKeyForShard(): string
     {
-        return 'stream:device:data:' . $this->shardNo;
+        return 'stream:device:data:'.$this->shardNo;
     }
 
     private function printStats(): void
@@ -1022,6 +1040,7 @@ class EdgeStreamStorageCommand extends Command
     {
         try {
             $val = config($key, $default);
+
             return (int) $val;
         } catch (Throwable) {
             return $default;

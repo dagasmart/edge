@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace DagaSmart\Edge\Engine;
 
 use DagaSmart\Edge\Models\EdgeStream;
-use DagaSmart\Edge\Models\EdgeStreamFail;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
 use Throwable;
@@ -21,7 +20,9 @@ use Throwable;
 class StreamFailRetry
 {
     protected const int DEFAULT_MAX_ATTEMPTS = 5;
+
     protected const int DEFAULT_BASE_DELAY_MS = 1000;
+
     protected const int DEFAULT_MAX_DELAY_MS = 60000;
 
     public function __construct(
@@ -70,16 +71,16 @@ class StreamFailRetry
      */
     protected function retryOne(object $row): bool
     {
-        if (!isset($row->client_id, $row->topic, $row->payload, $row->received_ms, $row->received_at)) {
+        if (! isset($row->client_id, $row->topic, $row->payload, $row->received_ms, $row->received_at)) {
             throw new RuntimeException('死信记录字段不完整，无法重试');
         }
 
         $rows = [
             [
-                'stream_id'   => $row->stream_id ?? '',
-                'client_id'   => $row->client_id,
-                'topic'       => $row->topic ?? '',
-                'payload'     => is_string($row->payload)
+                'stream_id' => $row->stream_id ?? '',
+                'client_id' => $row->client_id,
+                'topic' => $row->topic ?? '',
+                'payload' => is_string($row->payload)
                     ? $row->payload
                     : json_encode($row->payload, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR),
                 'received_ms' => (int) $row->received_ms,
@@ -95,7 +96,7 @@ class StreamFailRetry
     protected function calculateBackoffMs(int $attempts): int
     {
         $power = min($attempts, 31);
-        $cap   = (int) min(
+        $cap = (int) min(
             $this->maxDelayMs,
             $this->baseDelayMs * (1 << $power)
         );
@@ -129,10 +130,10 @@ class StreamFailRetry
                 ->table('mcs_edge_stream_fail')
                 ->where('id', $row->id)
                 ->update([
-                    'retry_num'     => $nextAttempts,
-                    'is_resolved'   => true,
+                    'retry_num' => $nextAttempts,
+                    'is_resolved' => true,
                     'next_retry_at' => null,
-                    'updated_at'    => now(),
+                    'updated_at' => now(),
                 ]);
 
             fwrite(
@@ -149,9 +150,9 @@ class StreamFailRetry
             ->table('mcs_edge_stream_fail')
             ->where('id', $row->id)
             ->update([
-                'retry_num'     => $nextAttempts,
+                'retry_num' => $nextAttempts,
                 'next_retry_at' => now()->addMilliseconds($delayMs),
-                'updated_at'    => now(),
+                'updated_at' => now(),
             ]);
     }
 
@@ -161,9 +162,9 @@ class StreamFailRetry
             ->table('mcs_edge_stream_fail')
             ->where('id', $id)
             ->update([
-                'is_resolved'   => true,
+                'is_resolved' => true,
                 'next_retry_at' => null,
-                'updated_at'    => now(),
+                'updated_at' => now(),
             ]);
     }
 }

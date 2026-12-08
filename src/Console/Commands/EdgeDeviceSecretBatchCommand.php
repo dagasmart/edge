@@ -1,5 +1,7 @@
 <?php
+
 declare(strict_types=1);
+
 namespace DagaSmart\Edge\Console\Commands;
 
 use DagaSmart\Edge\Facades\EdgeAuth;
@@ -22,24 +24,25 @@ class EdgeDeviceSecretBatchCommand extends Command
 
     public function handle(): int
     {
-        $count     = (int)$this->option('count');
-        $prefix    = $this->option('prefix');
-        $secLen    = (int)$this->option('secret-len');
-        $db        = (int)$this->option('db');
-        $ttl       = (int)$this->option('ttl');
-        $dryRun    = (bool)$this->option('dry-run');
-        $start     = (int)$this->option('start');
-        $batchSize = (int)$this->option('batch-size');
+        $count = (int) $this->option('count');
+        $prefix = $this->option('prefix');
+        $secLen = (int) $this->option('secret-len');
+        $db = (int) $this->option('db');
+        $ttl = (int) $this->option('ttl');
+        $dryRun = (bool) $this->option('dry-run');
+        $start = (int) $this->option('start');
+        $batchSize = (int) $this->option('batch-size');
 
         if ($count <= 0 || $count > 100000) {
             $this->error('count 范围: 1 ~ 100000');
+
             return self::FAILURE;
         }
 
         $this->info('=== Edge Device Secret Batch ===');
         $this->line("数量: {$count} | 前缀: {$prefix} | 密钥长度: {$secLen}");
-        $this->line("Redis DB: {$db} | TTL: " . ($ttl > 0 ? "{$ttl}s" : '不过期'));
-        $this->line("Dry Run: " . ($dryRun ? 'YES' : 'NO'));
+        $this->line("Redis DB: {$db} | TTL: ".($ttl > 0 ? "{$ttl}s" : '不过期'));
+        $this->line('Dry Run: '.($dryRun ? 'YES' : 'NO'));
         $this->newLine();
 
         $redis = Redis::connection()->client();
@@ -57,12 +60,12 @@ class EdgeDeviceSecretBatchCommand extends Command
             $current = min($batchSize, $count - $i);
 
             for ($j = 0; $j < $current; $j++) {
-                $seq      = $start + $i + $j;
+                $seq = $start + $i + $j;
                 $clientId = "{$prefix}-{$seq}";
-                $secret   = $this->genSecret($secLen);
-                $key      = "device:secret:{$clientId}";
+                $secret = $this->genSecret($secLen);
+                $key = "device:secret:{$clientId}";
 
-                if (!$dryRun) {
+                if (! $dryRun) {
                     try {
                         if ($ttl > 0) {
                             $redis->setex($key, $ttl, $secret);
@@ -96,7 +99,7 @@ class EdgeDeviceSecretBatchCommand extends Command
         }
 
         // ---------- 签名示例（统一用 MqttAuth Facade） ----------
-        if (!empty($samples)) {
+        if (! empty($samples)) {
             $this->newLine();
             $this->line('<fg=cyan>=== 签名示例 ===</>');
 
@@ -107,12 +110,13 @@ class EdgeDeviceSecretBatchCommand extends Command
             $this->line("password: <fg=green>{$records['password']}</>");
             $this->newLine();
             $this->line('curl 测试:');
-            $this->line("<fg=gray>curl.exe -X POST http://127.0.0.1:9503/mqtt/auth \\</>");
+            $this->line('<fg=gray>curl.exe -X POST http://127.0.0.1:9503/mqtt/auth \\</>');
             $this->line("<fg=gray>  -d \"clientid={$records['client_id']}&username={$records['username']}&password={$records['password']}\"</>");
         }
 
         $this->newLine();
         $this->info('=== Done ===');
+
         return self::SUCCESS;
     }
 

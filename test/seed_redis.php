@@ -1,5 +1,6 @@
 #!/usr/bin/env php
 <?php
+
 declare(strict_types=1);
 
 /**
@@ -22,21 +23,20 @@ declare(strict_types=1);
  *   1 = 参数错误 / 连接失败
  *   2 = 部分写入失败
  */
-
 error_reporting(E_ALL);
 ini_set('display_errors', '1');
 
 // ===================== 参数解析 =====================
 
 $options = [
-    'dry-run'   => false,
-    'force'     => false,
-    'host'      => '127.0.0.1',
-    'port'      => 16379,
-    'password'  => 'uApDVQD7',
-    'db'        => 2,
-    'timeout'   => 2.0,   // Redis 连接超时（秒，支持小数）
-    'help'      => false,
+    'dry-run' => false,
+    'force' => false,
+    'host' => '127.0.0.1',
+    'port' => 16379,
+    'password' => 'uApDVQD7',
+    'db' => 2,
+    'timeout' => 2.0,   // Redis 连接超时（秒，支持小数）
+    'help' => false,
 ];
 
 for ($i = 1; $i < $argc; $i++) {
@@ -52,16 +52,16 @@ for ($i = 1; $i < $argc; $i++) {
             $options['host'] = $argv[++$i] ?? $options['host'];
             break;
         case '--port':
-            $options['port'] = (int)($argv[++$i] ?? $options['port']);
+            $options['port'] = (int) ($argv[++$i] ?? $options['port']);
             break;
         case '--password':
             $options['password'] = $argv[++$i] ?? $options['password'];
             break;
         case '--db':
-            $options['db'] = (int)($argv[++$i] ?? $options['db']);
+            $options['db'] = (int) ($argv[++$i] ?? $options['db']);
             break;
         case '--timeout':
-            $options['timeout'] = (float)($argv[++$i] ?? 2.0);
+            $options['timeout'] = (float) ($argv[++$i] ?? 2.0);
             break;
         case '-h':
         case '--help':
@@ -71,7 +71,7 @@ for ($i = 1; $i < $argc; $i++) {
 }
 
 if ($options['help']) {
-    echo <<<HELP
+    echo <<<'HELP'
 EdgeAuth Redis 密钥种子工具
 
 用法: php seed_redis.php [选项]
@@ -102,11 +102,11 @@ HELP;
 // ★ 如需外部化，改为: $secrets = json_decode(shell_exec('php artisan edge:dump-secrets --json'), true);
 
 $secrets = [
-    'device001:user001'        => 'a8f3c9e2m7x1p5q8w2e4r6t9y',
-    'device002:user001'        => 'b2d4f6h8j0k1l3m5n7p8q9r0s',
-    'device003:user002'        => 'c3e5g7i9k2m4o6p8q0s1t2u3v',
-    'gateway01:admin'          => 'd4f6h8j0l2n4p6q8r0t1u3w5y',
-    'bench_client:bench_user'  => 'z9x8c7v6b5n4m3l2k1j0h9g8f7', // ← 已补到 25 bytes
+    'device001:user001' => 'a8f3c9e2m7x1p5q8w2e4r6t9y',
+    'device002:user001' => 'b2d4f6h8j0k1l3m5n7p8q9r0s',
+    'device003:user002' => 'c3e5g7i9k2m4o6p8q0s1t2u3v',
+    'gateway01:admin' => 'd4f6h8j0l2n4p6q8r0t1u3w5y',
+    'bench_client:bench_user' => 'z9x8c7v6b5n4m3l2k1j0h9g8f7', // ← 已补到 25 bytes
 ];
 
 if (empty($secrets)) {
@@ -118,7 +118,7 @@ if (empty($secrets)) {
 
 echo "🔌 连接 Redis {$options['host']}:{$options['port']} db={$options['db']} (timeout={$options['timeout']}s) ...\n";
 
-$redis = new Redis();
+$redis = new Redis;
 try {
     $redis->connect($options['host'], $options['port'], $options['timeout']);
     if ($options['password'] !== '') {
@@ -128,7 +128,7 @@ try {
     // 探活
     $redis->ping();
 } catch (RedisException $e) {
-    fwrite(STDERR, "❌ Redis 连接失败: " . $e->getMessage() . "\n");
+    fwrite(STDERR, '❌ Redis 连接失败: '.$e->getMessage()."\n");
     exit(1);
 }
 
@@ -137,7 +137,7 @@ echo "✅ Redis 连接成功\n\n";
 // ===================== 执行 seed =====================
 
 $mode = $options['dry-run'] ? 'DRY-RUN' : ($options['force'] ? 'FORCE' : 'NORMAL');
-echo "📋 模式: {$mode} | 设备数: " . count($secrets) . "\n\n";
+echo "📋 模式: {$mode} | 设备数: ".count($secrets)."\n\n";
 
 $ok = 0;
 $skipped = 0;
@@ -155,7 +155,7 @@ foreach ($secrets as $key => $secret) {
     $status = '';
     $action = '';
 
-    if ($exists && !$options['force']) {
+    if ($exists && ! $options['force']) {
         // 已存在且非 force → 跳过
         if ($existingValue === $secret) {
             $status = '⏭️  跳过（已存在，值一致）';
@@ -179,7 +179,7 @@ foreach ($secrets as $key => $secret) {
             $ok++;
             $action = 'SET';
         } catch (RedisException $e) {
-            $status = "❌ 写入失败: " . $e->getMessage();
+            $status = '❌ 写入失败: '.$e->getMessage();
             $failed++;
             $action = 'FAIL';
         }
@@ -188,7 +188,7 @@ foreach ($secrets as $key => $secret) {
     printf("  %-50s %s\n", $key, $status);
 
     // dry-run 或已存在时打印详情
-    if (($options['dry-run'] || ($exists && !$options['force'])) && $existingValue !== null) {
+    if (($options['dry-run'] || ($exists && ! $options['force'])) && $existingValue !== null) {
         echo "     当前值: {$existingValue}\n";
         echo "     新值:   {$secret}\n";
     }
@@ -196,7 +196,7 @@ foreach ($secrets as $key => $secret) {
 
 // ===================== 验证（仅非 dry-run） =====================
 
-if (!$options['dry-run']) {
+if (! $options['dry-run']) {
     echo "\n━━━ 验证写入结果 ━━━\n";
     foreach ($secrets as $key => $secret) {
         [$clientId, $username] = explode(':', $key, 2);
@@ -205,7 +205,7 @@ if (!$options['dry-run']) {
         if ($actual === $secret) {
             echo "  ✅ {$key} = 正确\n";
         } else {
-            echo "  ❌ {$key} = 不匹配 (got: " . ($actual ?? 'nil') . ")\n";
+            echo "  ❌ {$key} = 不匹配 (got: ".($actual ?? 'nil').")\n";
             $failed++;
             $ok = max(0, $ok - 1);
         }
@@ -215,7 +215,7 @@ if (!$options['dry-run']) {
 // ===================== 汇总 =====================
 
 echo "\n━━━━━━━━━━━━━━━━━━━━━━━━━━\n";
-echo "  总计: " . count($secrets) . " | ✅ {$ok} | ⏭️ {$skipped} | ❌ {$failed}\n";
+echo '  总计: '.count($secrets)." | ✅ {$ok} | ⏭️ {$skipped} | ❌ {$failed}\n";
 
 if ($options['dry-run']) {
     echo "  🔍 DRY-RUN 完成，未实际写入任何数据\n";

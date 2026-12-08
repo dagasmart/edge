@@ -1,4 +1,5 @@
 <?php
+
 /**
  * EdgeAuth 设备密钥配置
  *
@@ -15,7 +16,7 @@ return [
     'device001:user001' => 'a8f3c9e2m7x1p5q8w2e4r6t9y',
     'device002:user001' => 'b2d4f6h8j0k1l3m5n7p8q9r0s',
     'device003:user002' => 'c3e5g7i9k2m4o6p8q0s1t2u3v',
-    'gateway01:admin'   => 'd4f6h8j0l2n4p6q8r0t1u3w5y',
+    'gateway01:admin' => 'd4f6h8j0l2n4p6q8r0t1u3w5y',
 
     // ========== 测试设备（压测用） ==========
     'bench_client:bench_user' => 'bench_secret',

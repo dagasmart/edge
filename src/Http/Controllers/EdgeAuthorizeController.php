@@ -115,6 +115,17 @@ class EdgeAuthorizeController extends AdminController
                         ->clearable()
                         ->size('md'),
                 ]),
+                amis()->Tab()->title('SQL')->icon('menu')->body([
+                    amis()->EditorControl('remark', 'sql')
+                        ->language('sql')
+                        ->editorTheme('vs-dark')
+                        ->options([
+                            'minimap' => ['enabled' => true],
+                            'lineNumbers' => 'on',
+                            'scrollBeyondLastLine' => false,
+                        ])
+                        ->size('md'),
+                ]),
             ]),
         ]);
     }

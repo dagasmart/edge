@@ -14,7 +14,7 @@ use Illuminate\Support\Facades\Schedule;
  */
 
 // 股票抓取：每天每小时一次
-//Schedule::command('stock:symbol')
+// Schedule::command('stock:symbol')
 //    ->hourly()
 //    ->timezone('Asia/Shanghai')
 //    ->when(function () {
@@ -26,7 +26,7 @@ use Illuminate\Support\Facades\Schedule;
 //    ->appendOutputTo(storage_path('logs/schedule.stock.symbol.log')); // 加日志确认每次执行
 
 // 行情抓取：每30s，只在交易时段
-//Schedule::command('stock:quote')
+// Schedule::command('stock:quote')
 //    ->everyThirtySeconds()
 //    // ->everyMinute()
 //    ->when(function () {
@@ -41,7 +41,7 @@ use Illuminate\Support\Facades\Schedule;
 //    ->appendOutputTo(storage_path('logs/schedule.stock.quote.log')); // 加日志确认每次执行
 
 // 收盘快照：每天 15:10
-//Schedule::command('stock:quote --force')
+// Schedule::command('stock:quote --force')
 //    ->dailyAt('15:10')
 //    ->timezone('Asia/Shanghai')
 //    ->withoutOverlapping(1) // 1分钟后自动过期释放

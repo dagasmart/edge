@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace DagaSmart\Edge\Services;
@@ -50,7 +51,7 @@ class EdgeAuthorizeService extends AdminService
         if (! $user) {
             Log::channel('edge')->warning('EdgeGateway auth: user not found', [
                 'username' => $username,
-                'service'  => $service,
+                'service' => $service,
                 'clientid' => $clientid,
             ]);
 
@@ -113,13 +114,13 @@ class EdgeAuthorizeService extends AdminService
             $redis->set($key, $hash);
 
             Log::channel('edge')->info('EdgeAuth Redis: key synced (bcrypt)', [
-                'key'     => $key,
+                'key' => $key,
                 'service' => $device->service,
             ]);
         } catch (\Exception $e) {
             Log::channel('edge')->error('EdgeAuth Redis: sync failed', [
                 'error' => $e->getMessage(),
-                'key'   => $key,
+                'key' => $key,
             ]);
         } finally {
             try {
@@ -148,13 +149,13 @@ class EdgeAuthorizeService extends AdminService
             $redis->del($key);
 
             Log::channel('edge')->info('EdgeAuth Redis: key removed (deleted)', [
-                'key'     => $key,
+                'key' => $key,
                 'service' => $device->service,
             ]);
         } catch (\Exception $e) {
             Log::channel('edge')->error('EdgeAuth Redis: remove failed', [
                 'error' => $e->getMessage(),
-                'key'   => $key,
+                'key' => $key,
             ]);
         } finally {
             try {

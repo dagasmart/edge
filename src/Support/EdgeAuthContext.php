@@ -12,7 +12,9 @@ final class EdgeAuthContext
     private static array $contexts = [];
 
     private const string KEY_USERNAME = 'username';
+
     private const string KEY_CLIENT_ID = 'client_id';
+
     private const string KEY_REASON = 'reason';
 
     private function __construct() {}
@@ -43,7 +45,7 @@ final class EdgeAuthContext
     public static function setAuthReason(string $reason): void
     {
         $cid = Coroutine::getCurrent()->getId();
-        if (!isset(self::$contexts[$cid])) {
+        if (! isset(self::$contexts[$cid])) {
             self::$contexts[$cid] = [];
         }
         self::$contexts[$cid][self::KEY_REASON] = $reason;
