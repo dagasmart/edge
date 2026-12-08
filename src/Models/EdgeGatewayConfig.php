@@ -3,7 +3,7 @@ declare(strict_types=1);
 namespace DagaSmart\Edge\Models;
 
 use DagaSmart\Edge\Traits\EncryptSensitiveConfigTrait;
-use DagaSmart\Edge\Traits\SnapshotsConfigTrait;
+use DagaSmart\Edge\Traits\SnapshotConfigTrait;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -16,7 +16,7 @@ use Illuminate\Validation\Validator;
 class EdgeGatewayConfig extends Model
 {
     use EncryptSensitiveConfigTrait;
-    use SnapshotsConfigTrait;
+    use SnapshotConfigTrait;
 
     protected $table = 'mcs_edge_gateway_config';
 

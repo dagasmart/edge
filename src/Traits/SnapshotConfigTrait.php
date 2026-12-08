@@ -7,7 +7,7 @@ use DagaSmart\Edge\Models\EdgeGatewayConfigSnapshot;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Str;
 
-trait SnapshotsConfigTrait
+trait SnapshotConfigTrait
 {
     /**
      * 单条变更前快照。
